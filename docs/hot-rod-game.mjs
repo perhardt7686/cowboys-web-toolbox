@@ -1,14 +1,14 @@
 import {button as makeButton, el, preference} from './family-board-core.mjs?v=family3';
 import {getAvatarPhoto} from './family-avatar-cache.mjs?v=workshop1';
 import {avatarProjections,cacheAvatarCharacter} from './avatar-character-images.mjs?v=workshop1';
-import {activeCar, carOffer, carSpec, challengeProblem, dateLabel, gasCost, makeCar, matches, repairCost, roadProblem, saleValue} from './hot-rod-campaign.mjs';
+import {activeCar, carOffer, carSpec, challengeProblem, dateLabel, gasCost, makeCar, matches, repairCost, roadProblem, saleValue, spareSaleValue} from './hot-rod-campaign.mjs?v=playerreport3';
 import {BOLTS, CAR_LIST, CARS, COLORS, DOLLARS, FUEL_TANK, MAKES, PART_LIST, PARTS, RIVALS,
   SLOT_NAMES, SLOTS, WAGERS, WHEELS, fullBolts, isWheel} from './hot-rod-catalog.mjs';
-import {paintScene} from './hot-rod-art.mjs?v=dosfidelity1';
+import {paintScene} from './hot-rod-art.mjs?v=playerreport3';
 import {BAY_MENU,IGNITION,SHELF_LIST,workbenchFasteners} from './hot-rod-engine-bay.mjs?v=dosfidelity1';
 import {DRIVE_IN_HOTSPOTS,NEWSPAPER_HOTSPOTS} from './hot-rod-period-scenes.mjs?v=dosfidelity1';
-import {createRace, displaySpeed, raceClock, recordInput, stepRace, STEP} from './hot-rod-racing.mjs';
-import {connectDrivingInput} from './hot-rod-input.mjs';
+import {createRace, displaySpeed, raceClock, recordInput, stepRace, STEP, INPUT} from './hot-rod-racing.mjs?v=playerreport3';
+import {connectDrivingInput} from './hot-rod-input.mjs?v=playerreport3';
 
 const cash = amount => '$' + Number(amount).toLocaleString('en-US');
 const time = ms => ms === null || ms === undefined ? '—' : (ms / 1000).toFixed(2) + ' s';
@@ -129,6 +129,12 @@ export function makeHotRod({client, memberId, launcher}) {
   leftPad.append(pad('◀ Left','left'),pad('Right ▶','right'));
   middlePad.append(pad('− Gear','down'),pad('Clutch','clutch'),pad('+ Gear','up'));
   rightPad.append(pad('Brake','brake'),pad('Gas','gas'));
+  for(const button of [leftPad,middlePad,rightPad].flatMap(el=>[...el.querySelectorAll('[data-drive]')])){
+    button.setAttribute('aria-pressed','false');
+    if(button.dataset.drive==='gas')button.setAttribute('aria-label','Gas pedal');
+    if(button.dataset.drive==='brake')button.setAttribute('aria-label','Brake pedal');
+    if(button.dataset.drive==='clutch')button.setAttribute('aria-label','Clutch pedal');
+  }
   const pads = el('div','hot-rod-pads');
   pads.append(leftPad,middlePad,rightPad);
   const raceOptions = el('div','hot-rod-row hot-rod-race-actions');
@@ -152,12 +158,13 @@ export function makeHotRod({client, memberId, launcher}) {
   let problem = '', message = '', retry = null, race = null, duel = null, inputLog = [], frame = 0, tickTime = 0, lag = 0;
   let paused = false, staged = false, showForfeit = false, finishing = false, radio = false, submitted = false;
   let soundEnabled = preference('hot-rod-sound') === 'on';
-  let paperMode = 'cover', paperPage = 0, listing = null, selectedSlot = 'carb', bayMode = 'work';
+  let paperMode = 'cover', paperPage = 0, paperVehicleClass = 'all', listing = null, selectedSlot = 'carb', bayMode = 'work';
   let workmanship = false, selectedRival = RIVALS[0], raceType = 'drag', wager = 'kicks';
   let negotiating = false, dinerMenu = '', callerPage=0, crew = null, focusedMember = null, standings = null, fetchingScores = false, fetchingCrew = false;
   const fastenerTurns=new Map(), portraits=new Map();
-  let focusBolt=null, shelfSelection=0, timing=0;
+  let focusBolt=null, shelfSelection=0, timing=0, inventoryFilter='all';
   let confirmNew = false, bootTimer = 0, panelName = '', crewError = '', scoreError = '';
+  let lastPedalMask=0;
   const input = connectDrivingInput(racePanel, () => dialog.open && !!race && !paused && !staged && !finishing && !race.result);
   const speaker = audio(soundButton);
   speaker.setMuted(!soundEnabled);
@@ -207,7 +214,7 @@ export function makeHotRod({client, memberId, launcher}) {
     const rivalModel=CARS[selectedRival.model];
     const view = {
       scene:scene === 'crew' && currentMemberCar ? 'garage' : scene === 'clip' ? 'garage' :
-        scene === 'clock' || scene === 'body' ? 'garage' :
+        scene === 'clock' || scene === 'body' || scene === 'inventory' ? 'garage' :
         scene === 'standings' || scene === 'crew' ? 'title' :
         scene === 'diner' && negotiating ? 'diner-inspect' : scene,
       car:scene === 'crew' && focusedMember ? currentMemberCar :
@@ -250,6 +257,7 @@ export function makeHotRod({client, memberId, launcher}) {
     if (next !== 'garage') speaker.silence();
     else if (radio && soundEnabled) speaker.radio();
     render();
+    dialog.scrollTop=0;
     if (next === 'standings') void refreshScores();
     if (next === 'crew') void refreshCrew();
   }
@@ -431,6 +439,7 @@ export function makeHotRod({client, memberId, launcher}) {
       copy(car ? [spec.hp + ' hp',Math.floor(car.fuel) / 10 + ' gal',issue || 'Ready for the road.'].join(' · ') :
         'The garage is empty. Pick up the newspaper to find your first car.'),
       row(action('Newspaper', () => openPaper('cover'), {accent:!car}), action('Hit the street', cruise, {accent:!!car}),
+        action('Spare parts ('+(state?.inventory.length||0)+')',()=>show('inventory')),
         action('Under the hood', openHood, {disabled:!car}), action('Car info', () => show('clip'), {disabled:!car})),
       counts.length > 1 ? select('Garage bay',counts.map(item=>[item.number,CARS[item.model].name]),car.number,
         number => void mutate('select-car',{number:Number(number)})) : el('span'));
@@ -443,8 +452,12 @@ export function makeHotRod({client, memberId, launcher}) {
     show('paper');
   }
 
+  const vehicleClass = model => model.body==='pickup'?'pickups':
+    model.body==='van'?'vans':model.body==='wagon'?'wagons':
+    model.body==='utility'?'utility':'cars';
   function paperListings(car) {
-    return paperMode === 'cars' ? CAR_LIST :
+    return paperMode === 'cars' ? CAR_LIST.filter(model=>
+      paperVehicleClass==='all'||vehicleClass(model)===paperVehicleClass) :
       PART_LIST.filter(item => !item.stock && (!car || !item.make || item.make === CARS[car.model].make));
   }
 
@@ -461,7 +474,12 @@ export function makeHotRod({client, memberId, launcher}) {
       return;
     }
     const listings = paperListings(activeCar(state));
-    const totalPages = Math.ceil(listings.length / 5);
+    const totalPages = Math.max(1,Math.ceil(listings.length / 5));
+    const bodyBrowser = paperMode==='cars' ? select('Find a body style',[
+      ['all','All 40 vehicles'],['cars','Classic cars & roadsters'],
+      ['pickups','Pickup trucks'],['vans','Period vans'],
+      ['wagons','Station wagons'],['utility','Car-based pickups']
+    ],paperVehicleClass,value=>{paperVehicleClass=value;paperPage=0;listing=null;render();}) : null;
     pixelButton('Show newspaper front page',controls.cover,cover);
     const navigation = row(action('Front page',cover),
       action('Used cars',cars,{accent:paperMode==='cars'}),
@@ -495,7 +513,11 @@ export function makeHotRod({client, memberId, launcher}) {
       const disabled=paperMode==='parts'&&(busy||item.price>state?.cash);
       if(!disabled)pixelButton((paperMode==='cars'?'Inspect ':'Buy spare ')+item.name,NEWSPAPER_HOTSPOTS.listing[index],open,'art-paper-'+item.id);
       itemRow.append(action(item.name+' · '+cash(item.price),open,{disabled,focus:'paper-'+item.id}));
-      if (paperMode === 'parts') itemRow.append(el('small','',item.slot === 'tire' ? 'Each tire' : garageSlots[item.slot]));
+      if (paperMode === 'parts') {
+        const car=activeCar(state),fits=car&&SLOTS.some(slot=>matches(car,slot,item.id));
+        itemRow.append(el('small','',(item.slot==='tire'?'Each tire':garageSlots[item.slot])+
+          (car?(fits?' · Fits your current setup':' · Spare only: does not fit your current setup'):'')));
+      }
       else itemRow.append(el('small','',item.wear+'% · '+(item.auto?'Automatic':'Manual')+' · '+
         (carOffer(item)<=state?.cash?'Within your budget':'Above your budget')));
       classified.append(itemRow);
@@ -506,7 +528,8 @@ export function makeHotRod({client, memberId, launcher}) {
     const paging = row(action('‹ Previous',previous,{disabled:paperPage===0,focus:'paper-prev'}),
       el('span','',(paperPage+1)+' / '+totalPages),
       action('Next ›',next,{disabled:paperPage>=totalPages-1,focus:'paper-next'}));
-    panel(paperMode==='cars'?'Used car classifieds':'Auto parts classifieds',navigation,classified,paging);
+    panel(paperMode==='cars'?'Used car classifieds':'Auto parts classifieds',navigation,
+      ...(bodyBrowser?[bodyBrowser]:[]),classified,paging);
   }
 
   function openHood(){
@@ -621,7 +644,7 @@ export function makeHotRod({client, memberId, launcher}) {
       panel('Parts shelf',mount,copy(item?'Finish removing the installed part before fitting a spare.':
         blocked||(!spare.length?'No matching spare in the garage. Try the newspaper.':'Select a part and choose Change.')),
       row(...selectors),row(action('Change',change,{accent:true,disabled:busy||!!item||!!blocked||!spare.length}),
-        action('Parts classifieds',()=>openPaper('parts')),
+        action('All spare parts & resale',()=>show('inventory')),action('Parts classifieds',()=>openPaper('parts')),
         ...(sell&&PARTS[sell.part.id].slot!=='tire'?[action('Sell this spare',doWork('sell-part',{index:sell.index},()=>{shelfSelection=0;}),{disabled:busy})]:[]),
         action('Back',back),action('Done',done)));
       return;
@@ -660,6 +683,34 @@ export function makeHotRod({client, memberId, launcher}) {
     const condition=item?copy(item.wear+'% condition · '+loose+' loose'):el('span');
     condition.classList.add('hot-rod-work-meta');
     panel(item?PARTS[item.id].name:SLOT_NAMES[slot],mount,detail,condition,controls);
+  }
+
+  function renderInventory() {
+    const car=activeCar(state);
+    const entries=state.inventory.map((part,index)=>({part,index,detail:PARTS[part.id]}));
+    const fits=(bay,part)=>bay&&SLOTS.some(slot=>matches(bay,slot,part.id));
+    const shown=entries.filter(({part,detail})=>inventoryFilter==='all'||
+      (inventoryFilter==='compatible'?fits(car,part):detail.slot===inventoryFilter));
+    const list=el('ul','hot-rod-inventory');
+    for(const {part,index,detail} of shown){
+      const item=el('li','hot-rod-inventory-item');
+      const compatible=state.cars.filter(bay=>fits(bay,part));
+      const value=spareSaleValue(part);
+      item.append(heading(detail.name),copy(part.wear+'% condition · '+(detail.slot==='tire'?'Tire':garageSlots[detail.slot])),
+        copy(compatible.length?'Compatible with: '+compatible.map(bay=>CARS[bay.model].name+' · bay '+bay.number).join('; '):
+          'Does not fit an owned car’s current setup. Keep it for a later build or sell it.'),
+        row(action('Sell '+detail.name+' for '+cash(value),doWork('sell-part',{index}),{disabled:busy||!value}),
+          ...(car&&fits(car,part)?[action('Open fitting area',()=>work(detail.slot==='tire'?WHEELS[0]:detail.slot),{disabled:busy})]:[])));
+      if(!value)item.append(copy('The shop will buy unused tires; used tires can stay as spares.'));
+      list.append(item);
+    }
+    if(!shown.length)list.append(copy(entries.length?'No parts match this filter. Choose All spare parts.':
+      'No loose parts yet. Purchases and parts removed from any car are stored here.'));
+    panel('Spare parts inventory',copy(entries.length+' of 120 shelf spaces used. Shared across all of your garage cars; saved with your campaign.'),
+      select('Inventory filter',[['all','All spare parts'],['compatible','Fits current car'],['engine','Engines'],
+        ['manifold','Intake manifolds'],['carb','Carburetors'],['gearbox','Gearboxes'],['tire','Tires']],inventoryFilter,
+        value=>{inventoryFilter=value;render();}),list,
+      row(action('Parts classifieds',()=>openPaper('parts')),action('Back to garage',()=>show('garage'))));
   }
 
   function renderClip() {
@@ -737,7 +788,7 @@ export function makeHotRod({client, memberId, launcher}) {
   }
   function startChallenge(stake=wager){
     const rival=selectedRival;
-    void mutate('challenge',{rival:rival.id,kind:raceType,stake},()=>prepareRace(state.race));
+    void mutate('challenge',{rival:rival.id,kind:raceType,stake,physicsVersion:3},()=>prepareRace(state.race));
   }
   function challengeChoices(){
     const cancel={label:'Forget it',activate:()=>{dinerMenu='';render();}};
@@ -825,7 +876,7 @@ export function makeHotRod({client, memberId, launcher}) {
         'The King’s title is yours. The Mystery Machine is waiting.'),row(
         bonus?.won ? el('span','hot-rod-achievement','Final boss defeated') :
         action('Challenge the Mystery Machine',() => void mutate('challenge',
-          {rival:'mystery',kind:'road',stake:'kicks'}, () => prepareRace(state.race)),{accent:true,disabled:busy}),
+          {rival:'mystery',kind:'road',stake:'kicks',physicsVersion:3}, () => prepareRace(state.race)),{accent:true,disabled:busy}),
         bonus?.bestMs ? el('span','','Mystery Machine best ' + time(bonus.bestMs)) : el('span'))] : []),
       row(...achievementList.map(badge=>el('span','hot-rod-achievement',badge))),
       row(action('Hall of Fame',() => show('standings')),
@@ -957,7 +1008,7 @@ export function makeHotRod({client, memberId, launcher}) {
         item.append(row(action('Accept',() => void mutate('respond',{challengeId:duel.id,accept:true},refreshCrew),{disabled:busy,accent:true}),
           action('Decline',() => void mutate('respond',{challengeId:duel.id,accept:false},refreshCrew),{disabled:busy})));
       } else if (duel.status==='accepted' && !duel.finished) {
-        item.append(action(duel.started ? 'Resume your run' : 'Drive your run',() => void mutate('duel-start',{challengeId:duel.id},
+        item.append(action(duel.started ? 'Resume your run' : 'Drive your run',() => void mutate('duel-start',{challengeId:duel.id,physicsVersion:3},
           reply => prepareRace(reply.race,duel.id)),{accent:true,disabled:busy}));
       }
       list.append(item);
@@ -987,7 +1038,7 @@ export function makeHotRod({client, memberId, launcher}) {
   }
 
   function renderTabs() {
-    const rooms = state ? [['garage','Garage'],['paper','Newspaper'],['crew','Family garages'],['standings','Hall of Fame']] :
+    const rooms = state ? [['garage','Garage'],['paper','Newspaper'],['inventory','Spare parts'],['crew','Family garages'],['standings','Hall of Fame']] :
       [['title','Main menu']];
     if (state && state.status !== 'summer') rooms.splice(0,2,['ending','Summer results']);
     tabs.replaceChildren(...rooms.map(([id,label]) => {
@@ -1025,6 +1076,7 @@ export function makeHotRod({client, memberId, launcher}) {
       else if (scene === 'garage') renderGarage();
       else if (scene === 'paper') renderPaper();
       else if (scene === 'workbench') renderWorkbench();
+      else if (scene === 'inventory') renderInventory();
       else if (scene === 'clip') renderClip();
       else if (scene === 'diner') renderDiner();
       else if (scene === 'fuel') renderFuel();
@@ -1094,7 +1146,7 @@ export function makeHotRod({client, memberId, launcher}) {
       const opponent = race.contract.rival === 'mystery' ? 'Mystery Machine' :
         RIVALS.find(person=>person.id===race.contract.rival)?.name || 'Family challenge';
       raceDetails.append(heading(opponent),copy(race.contract.kind==='drag' ? 'Quarter-mile drag' : 'Two and a half miles of winding road'),
-        copy('Wait for green. Arrows steer and control gas/brake. Original-style Space shifts up with gas or down with brake; E / Q also shift. Lift off the gas to protect the gearbox.'),
+        copy('Wait for green. Arrows steer, Up/Down work the gas and brake. Original-style Space shifts up with gas or down with brake; E/Q choose gears directly. Release gas and use X/Shift for the smoothest clutch-assisted shift.'),
         row(action('Stage at the line',goRace,{accent:true,disabled:busy}),action('Forfeit race',()=>{showForfeit=true;renderRace();})));
     } else if (showForfeit) {
       const hasStake = !duel && !['kicks',undefined].includes(race.contract.stake);
@@ -1120,6 +1172,7 @@ export function makeHotRod({client, memberId, launcher}) {
     if (!race || !staged) return;
     staged = false;
     paused = false;
+    lastPedalMask=0;
     if (soundEnabled) speaker.play();
     renderRace();
     racePanel.focus({preventScroll:true});
@@ -1133,7 +1186,16 @@ export function makeHotRod({client, memberId, launcher}) {
       race.tick < race.greenAt ? 'WAIT FOR GREEN' : race.patrolAt !== null ? 'POLICE · SLOW DOWN' :
       raceClock(race).toFixed(1) + ' s';
     meters.textContent = displaySpeed(data) + ' MPH · ' + Math.round(data.engine) + ' RPM · ' +
-      (race.contract.player.automatic ? 'AUTO '+data.gear : 'GEAR '+(data.gear || 'N')) + ' · ' + label;
+      (race.contract.player.automatic ? 'AUTO '+data.gear : 'GEAR '+(data.gear || 'N')) + ' · ' + label +
+      (Math.abs(data.offset)>1.13?' · SHOULDER: STEER '+(data.offset>0?'LEFT':'RIGHT')+' AND EASE OFF':data.shiftTime>0?' · SHIFTING':lastPedalMask&INPUT.clutch?' · CLUTCH IN':
+       data.engine>race.contract.player.redline*0.92?' · SHIFT UP':'');
+    // Keep the visible pedal deck, keyboard, and server-verified input mask
+    // in agreement without introducing a second, unsaved touch control model.
+    for(const button of pads.querySelectorAll('[data-drive]')){
+      const pressed=!!(lastPedalMask&INPUT[button.dataset.drive]);
+      button.classList.toggle('is-held',pressed);
+      button.setAttribute('aria-pressed',String(pressed));
+    }
   }
 
   function loop(now) {
@@ -1143,6 +1205,7 @@ export function makeHotRod({client, memberId, launcher}) {
     while (lag >= STEP * 1000 && !race.result) {
       lag -= STEP * 1000;
       const mask = input.read();
+      lastPedalMask=mask;
       stepRace(race,mask);
       recordInput(inputLog,mask);
     }

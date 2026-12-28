@@ -19,7 +19,7 @@ async def install_fixture(page):
       root.style.cssText='box-sizing:border-box;width:min(100%,950px);max-width:100%;padding:10px;margin:10px auto;background:#fffaf1;';
       const inside=document.createElement('div');inside.id='mahjong-inside';inside.hidden=false;
       root.append(inside);document.body.append(root);
-      const {mountClassicTurtle}=await import('/mahjong-turtle-ui.mjs?v=turtle1');
+      const {mountClassicTurtle}=await import('/mahjong-turtle-ui.mjs?v=turtle3');
       window.__turtleUnmount=mountClassicTurtle(root,{userId:'synthetic-turtle-test'});
     }""")
     await expect(page.locator('#mahjong-classic-root .turtle-tile')).to_have_count(144)
@@ -32,6 +32,20 @@ async def witness_pair(page,kind='free'):
       const deal=buildTurtleDeal(session.layout,session.seed);
       return deal.witness[session.moves.length];
     }""",kind)
+
+async def assert_board_fits(page, label):
+    measure=await page.locator('#turtle-board-scroll').evaluate("""scroller=>{
+      const box=scroller.getBoundingClientRect();
+      const tiles=[...scroller.querySelectorAll('.turtle-tile')].map(el=>el.getBoundingClientRect());
+      return {count:tiles.length,overflowX:scroller.scrollWidth-scroller.clientWidth,
+       overflowY:scroller.scrollHeight-scroller.clientHeight,
+       outside:tiles.filter(r=>r.left<box.left-3||r.right>box.right+3||r.top<box.top-3||r.bottom>box.bottom+3).length};
+    }""")
+    assert measure['count']>0, (label,measure)
+    # The decorative stage/pause overlay can extend scrollHeight beyond the tile footprint.
+    # Validate actual tile visibility, not unrelated container overflow.
+    assert measure['overflowX']<=3, (label,measure)
+    assert measure['outside']==0,(label,measure)
 
 async def main():
  async with async_playwright() as p:
@@ -46,6 +60,8 @@ async def main():
     await expect(page.locator('.turtle-tile')).to_have_count(144)
     assert await page.locator('#turtle-remaining').inner_text()=='144 tiles remain'
     assert await page.locator('#turtle-zoom-in').is_visible()
+    assert await page.locator('#turtle-zoom-label').inner_text()=='FIT'
+    await assert_board_fits(page,'normal phone/desktop view')
     # Simulate the real family Arcade compositor. It hides all game children
     # unless this mode's explicit CSS override exposes them.
     await page.evaluate("""()=>{
@@ -53,28 +69,31 @@ async def main():
       document.documentElement.classList.add('arcade-on');
       document.body.dataset.arcadeGame='mahjong';
       document.body.dataset.arcadeScene='play';
-      document.getElementById('mahjong-root').classList.add('arcade-game-active');
+      const host=document.getElementById('mahjong-root');
+      host.classList.add('arcade-game-active');
+      host.style.height=Math.max(450,innerHeight-120)+'px';
+      document.getElementById('mahjong-inside').style.height='100%';
     }""")
     assert await page.locator('#turtle-zoom-in').is_visible(),'Turtle must be playable in real Arcade mode'
-    await page.wait_for_timeout(80)
-    measures=await page.evaluate("""()=>{
-      const box=sel=>{const el=document.querySelector(sel),r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right}};
-      return {height:innerHeight,width:innerWidth,board:box('#turtle-board'),scroll:box('#turtle-board-scroll'),actions:box('.turtle-actions'),root:box('#mahjong-classic-root')};
-    }""")
-    assert measures['board']['right']<=measures['scroll']['right']+2 and measures['board']['bottom']<=measures['scroll']['bottom']+2,('Classic board clipped',width,height,measures)
-    assert measures['actions']['bottom']<=measures['height']+2,('Turtle actions below screen',width,height,measures)
+    await page.wait_for_timeout(100)
+    await assert_board_fits(page,'arcade scene')
+    bounds=await page.locator('.turtle-actions').bounding_box()
+    assert bounds and bounds['y']+bounds['height']<=height+2,(width,height,bounds)
+    assert not await page.locator('#turtle-rewards-drawer').get_attribute('open')
     await page.evaluate("""()=>{
       document.body.classList.remove('arcade-ready','arcade-on');
       document.documentElement.classList.remove('arcade-on');
       delete document.body.dataset.arcadeGame;delete document.body.dataset.arcadeScene;
-      document.getElementById('mahjong-root').classList.remove('arcade-game-active');
+      const host=document.getElementById('mahjong-root');
+      host.classList.remove('arcade-game-active');host.style.removeProperty('height');
+      document.getElementById('mahjong-inside').style.removeProperty('height');
     }""")
     assert await page.locator('#turtle-hint').is_visible()
-    assert await page.locator('#turtle-zoom-label').inner_text()=='FIT'
-    assert not await page.locator('#turtle-board-scroll').evaluate('(el)=>el.scrollWidth>el.clientWidth+2'),'default board must fit screen'
     await page.locator('#turtle-zoom-in').tap()
-    assert await page.locator('#turtle-board-scroll').evaluate('(el)=>el.scrollWidth>el.clientWidth'),'zoom must still permit panning'
+    await page.locator('#turtle-zoom-in').tap()
+    assert await page.locator('#turtle-board-scroll').evaluate('(el)=>el.scrollWidth>el.clientWidth'),'zoom should allow pan'
     await page.locator('#turtle-fit').tap()
+    await assert_board_fits(page,'Fit button restores whole board')
     # The default board is 144 tiles, built from all five vertical levels.
     layers=await page.locator('.turtle-tile').evaluate_all('els=>[...new Set(els.map(e=>Number(e.getAttribute("aria-label").match(/layer (\\d+)/)[1])))].sort()')
     assert layers==[1,2,3,4,5],(width,layers)
@@ -83,13 +102,17 @@ async def main():
     await expect(page.locator('.turtle-tile.is-selected')).to_have_count(1)
     await page.locator(f'.turtle-tile[data-tile-id="{pair[1]}"]').tap()
     await expect(page.locator('.turtle-tile')).to_have_count(142)
+    await expect(page.locator('#turtle-rewards-drawer')).to_be_visible()
+    assert not await page.locator('#turtle-rewards-drawer').get_attribute('open')
+    await page.locator('.turtle-rewards-summary').click()
     await expect(page.locator('#turtle-awards-count')).to_contain_text('/ 211 Turtle-only trophies')
     assert await page.locator('#turtle-awards-list .turtle-award.is-earned').count()>=1
-    await page.locator('.turtle-rewards-summary').click()
     await page.locator('#turtle-award-filter').select_option('extreme')
     assert await page.locator('#turtle-awards-list .turtle-award').count()>0
     await page.locator('#turtle-award-filter').select_option('all')
     await page.locator('.turtle-rewards-summary').click()
+    partial=await page.evaluate("""()=>{const stats=JSON.parse(localStorage.getItem('cowboy-mahjong-turtle-v1:synthetic-turtle-test')).stats;return Object.entries(stats).filter(([k])=>k.startsWith('ritual')).reduce((n,[,v])=>n+v,0)}""")
+    assert partial==0,partial
     await page.locator('#turtle-pause').tap()
     await expect(page.locator('#turtle-pause-screen')).to_be_visible()
     await page.reload(wait_until='domcontentloaded')
@@ -99,7 +122,7 @@ async def main():
       const root=document.createElement('section');root.id='mahjong-root';root.className='mahjong-game';
       root.style.cssText='width:min(100%,950px);padding:10px;margin:10px auto;background:#fffaf1;';
       const inside=document.createElement('div');inside.id='mahjong-inside';root.append(inside);document.body.append(root);
-      const {mountClassicTurtle}=await import('/mahjong-turtle-ui.mjs?v=turtle1');
+      const {mountClassicTurtle}=await import('/mahjong-turtle-ui.mjs?v=turtle3');
       window.__turtleUnmount=mountClassicTurtle(root,{userId:'synthetic-turtle-test'});
     }""")
     await expect(page.locator('.turtle-tile')).to_have_count(142)

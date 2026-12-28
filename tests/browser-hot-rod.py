@@ -240,6 +240,18 @@ async def campaign_flow(page, name, *, touch):
     await expect(game.locator('.hot-rod-bank')).to_contain_text('$750')
     await expect(game.get_by_role('heading',name='Los Angeles News')).to_be_visible()
     await game.locator('.hot-rod-panel').get_by_role('button',name='Used cars').click()
+    # Keep the original 25 readily available, with accessible new body classes.
+    types=game.get_by_role('combobox',name='Find a body style')
+    await expect(types).to_be_visible()
+    await types.select_option('pickups')
+    await expect(game.locator('.hot-rod-classifieds').get_by_role('button',name=re.compile('1954 Chevrolet 3100 Stepside Pickup'))).to_be_visible()
+    await types.select_option('vans')
+    await expect(game.locator('.hot-rod-classifieds').get_by_role('button',name=re.compile('1961 Ford Econoline Cargo Van'))).to_be_visible()
+    await types.select_option('wagons')
+    await expect(game.locator('.hot-rod-classifieds').get_by_role('button',name=re.compile('1934 Ford Woodie Wagon'))).to_be_visible()
+    await types.select_option('utility')
+    await expect(game.locator('.hot-rod-classifieds').get_by_role('button',name=re.compile('1959 Chevrolet El Camino'))).to_be_visible()
+    await types.select_option('all')
     await game.locator('.hot-rod-panel').get_by_role('button',name=re.compile('1940 Chevrolet Coupe')).click()
     await expect(game.get_by_role('heading',name='1940 Chevrolet Coupe')).to_be_visible()
     await game.get_by_role('spinbutton',name='Your offer').fill('380')
@@ -249,6 +261,29 @@ async def campaign_flow(page, name, *, touch):
     await expect(game.locator('.hot-rod-bank')).to_contain_text('$370')
     await fit(page,game)
     await game.screenshot(path=ROOT / 'reports' / f'hot-rod-{name}-garage.png')
+
+    # A newly bought, incompatible carb used to disappear from the filtered shelf.
+    await game.get_by_role('navigation',name='Hot Rod rooms').get_by_role('button',name='Newspaper',exact=True).click()
+    await game.locator('.hot-rod-panel').get_by_role('button',name='Auto parts',exact=True).click()
+    for _ in range(12):
+        buy=game.locator('.hot-rod-classifieds').get_by_role('button',name=re.compile('4-barrel race carburetor'))
+        if await buy.count():
+            await expect(buy.locator('..')).to_contain_text('does not fit your current setup')
+            await buy.click()
+            break
+        await game.get_by_role('button',name='Next ›',exact=True).click()
+    else:
+        raise AssertionError('The real parts classifieds never exposed the carburetor')
+    await game.get_by_role('navigation',name='Hot Rod rooms').get_by_role('button',name='Spare parts',exact=True).click()
+    await scene(game,'inventory')
+    await expect(game.get_by_role('heading',name='Spare parts inventory',exact=True)).to_be_visible()
+    await expect(game.locator('.hot-rod-inventory')).to_contain_text('Does not fit an owned car')
+    await fit(page,game)
+    await game.screenshot(path=ROOT / 'reports' / f'hot-rod-{name}-inventory.png')
+    await game.get_by_role('button',name='Sell 4-barrel race carburetor for $82',exact=True).click()
+    await expect(game.get_by_text('No loose parts yet.',exact=False)).to_be_visible()
+    await game.get_by_role('navigation',name='Hot Rod rooms').get_by_role('button',name='Garage',exact=True).click()
+    await expect(game.locator('.hot-rod-bank')).to_contain_text('$334')
 
     await game.get_by_role('button',name='Open the hood').click()
     await scene(game,'workbench')
@@ -288,7 +323,7 @@ async def campaign_flow(page, name, *, touch):
     game = await open_game(page)
     await game.get_by_role('button',name='Continue Classic 1963').click()
     await scene(game,'garage')
-    await expect(game.locator('.hot-rod-bank')).to_contain_text('$370')
+    await expect(game.locator('.hot-rod-bank')).to_contain_text('$334')
     await game.get_by_role('button',name='Open the hood').click()
     await expect(game.get_by_text('1 loose',exact=False)).to_be_visible()
     await game.get_by_role('button',name='Seat bolt 1',exact=True).click()
@@ -390,6 +425,9 @@ async def campaign_flow(page, name, *, touch):
     if touch:
         await finger(game.locator('[data-drive="up"]'),'pointerdown',1)
         await finger(game.locator('[data-drive="gas"]'),'pointerdown',2)
+        await expect(game.locator('[data-drive="gas"]')).to_have_attribute('aria-pressed','true')
+        await expect(game.locator('[data-drive="brake"]')).to_have_attribute('aria-label','Brake pedal')
+        await expect(game.locator('[data-drive="clutch"]')).to_have_attribute('aria-label','Clutch pedal')
         await expect(game.locator('.hot-rod-meters')).to_have_text(re.compile(r'[1-9]\d* MPH.*GEAR 1'))
         await finger(game.locator('[data-drive="gas"]'),'pointerup',2)
         await finger(game.locator('[data-drive="up"]'),'pointerup',1)
@@ -400,18 +438,22 @@ async def campaign_flow(page, name, *, touch):
         await game.get_by_role('button',name='Confirm forfeit').click()
         await expect(game.get_by_role('heading',name='Forfeited')).to_be_visible()
     else:
+        await page.evaluate('document.activeElement.blur()')
         await page.keyboard.down('ArrowUp')
         for gear in [1,2]:
+            # In physics v2 a high-RPM power shift can overheat/over-rev a
+            # low-power 1940 coupe. Shift at a period-plausible 3900 RPM.
+            # Preserve a visible gear-change assertion and an earned race win.
             await page.wait_for_function(r"""gear => {
               const text=document.querySelector('.hot-rod-meters').textContent;
               const rpm=text.match(/(\d+) RPM/);
-              return rpm && Number(rpm[1]) >= 4250 && text.includes('GEAR ' + gear);
-            }""", arg=gear, timeout=12000)
+              return rpm && Number(rpm[1]) >= 3900 && text.includes('GEAR ' + gear) && !text.includes('SHIFTING');
+            }""", arg=gear, timeout=15000)
             await page.keyboard.up('ArrowUp')
             await page.keyboard.press('e')
             await page.wait_for_function("""gear =>
               document.querySelector('.hot-rod-meters').textContent.includes('GEAR ' + gear)
-            """, arg=gear+1, timeout=4500)
+            """, arg=gear+1, timeout=5000)
             await page.keyboard.down('ArrowUp')
         await expect(game.get_by_role('heading',name='Victory')).to_be_visible(timeout=23000)
         await page.keyboard.up('ArrowUp')
@@ -443,10 +485,10 @@ async def campaign_flow(page, name, *, touch):
 
 
 async def capture_vehicle_gallery(page, label):
-    # Screenshot all 25 original-era models at their native pixel-art size.
+    # Screenshot the original twenty-five and fifteen new era-correct vehicles at native pixel size.
     # This is an inspectable visual artifact, not proof of 1:1 DOS fidelity.
     count = await page.evaluate("""async () => {
-        const [{CARS},{makeCar},{paintVehicle},{EGA}] = await Promise.all([
+        const [{CARS},{makeCar},{paintVehicle,paintRaceVehicle},{EGA}] = await Promise.all([
             import('/hot-rod-catalog.mjs'),
             import('/hot-rod-campaign.mjs'),
             import('/hot-rod-vehicle-art.mjs'),
@@ -472,15 +514,25 @@ async def capture_vehicle_gallery(page, label):
                 ctx.fillStyle=EGA[ink];ctx.fillRect(x,y,w,h);
             }};
             paintVehicle(screen,model,makeCar(model,1),0,0,1);
-            card.append(label,canvas);
+            const racing=document.createElement('canvas');
+            racing.width=240;racing.height=76;
+            racing.style.cssText=canvas.style.cssText;
+            const rctx=racing.getContext('2d',{alpha:false});
+            rctx.fillStyle='#24252c';rctx.fillRect(0,0,240,76);
+            const raceScreen={box:(x,y,w,h,ink)=>{rctx.fillStyle=EGA[ink];rctx.fillRect(x,y,w,h);}};
+            paintRaceVehicle(raceScreen,model,makeCar(model,1),65,70,1.15);
+            paintRaceVehicle(raceScreen,model,makeCar(model,1),175,70,1.15,true);
+            const caption=document.createElement('div');caption.textContent='Inspection above · race rear / mirror front below';
+            caption.style.cssText='font:12px monospace;';
+            card.append(label,canvas,caption,racing);
             grid.append(card);
         }
         document.body.append(grid);
         return models.length;
     }""")
-    assert count == 25, f'Expected 25 distinct period cars, got {count}'
+    assert count == 40, f'Expected 40 distinct period cars, got {count}'
     await page.locator('#hotrod-gallery').screenshot(
-        path=ROOT / 'reports' / f'hot-rod-{label}-all-25-cars.png'
+        path=ROOT / 'reports' / f'hot-rod-{label}-all-40-cars.png'
     )
     await page.locator('#hotrod-gallery').evaluate('(node)=>node.remove()')
 
