@@ -179,3 +179,108 @@ body.community-page .mahjong-spectacle-bit[data-effect="sparkles"]{width:7px;hei
 @keyframes mahjong-sparks{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}18%{opacity:1}100%{transform:translate(calc(-50% + var(--mx)),calc(-50% + var(--my))) rotate(var(--rotate));opacity:0}}
 @media(max-width:430px){body.community-page .mahjong-classic-launch{gap:7px;padding:11px 9px;min-height:78px}body.community-page .mahjong-classic-launch-symbol{font-size:16px}body.community-page .mahjong-classic-launch small{font-size:10px}body.community-page .turtle-awards{padding:10px}}
 @media(prefers-reduced-motion:reduce){body.community-page .mahjong-classic-launch,body.community-page .turtle-mode-tabs button[data-mode="turtle"],body.community-page .mahjong-spectacle-words,body.community-page .mahjong-spectacle-bit{animation:none!important}body.community-page .mahjong-spectacle-bit{display:none!important}}
+
+
+/* Locally saved mastery trophies, independent from the family campaign. */
+body.community-page .turtle-rewards-drawer{
+ border:2px solid #c7a86c;border-radius:12px;margin:7px 0;
+ background:#fff4d9;color:#2d4538;min-width:0
+}
+body.community-page .turtle-rewards-summary{
+ display:block;cursor:pointer;padding:9px 11px;
+ font:900 clamp(11px,2.8vw,14px)/1.2 system-ui,sans-serif;
+ letter-spacing:.015em;list-style:revert
+}
+body.community-page .turtle-rewards-summary:focus-visible{outline:3px solid #7744a8;outline-offset:2px}
+body.community-page .turtle-rewards-drawer .turtle-bottom{margin:5px;padding:4px}
+body.community-page .turtle-rewards-drawer .turtle-awards{margin:5px;padding:9px}
+/* Classic Turtle is one screen while the award drawer is closed. The tile
+ * arrangement scales to the available height and width, not just width. */
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-root[data-mahjong-mode="turtle"] #mahjong-inside > #mahjong-classic-root{
+ display:flex!important;flex:1 1 auto!important;flex-direction:column!important;
+ height:auto!important;min-height:0!important;max-height:100%!important;overflow:hidden!important;
+ padding:2px 4px!important;margin:0!important;gap:3px!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-heading{
+ display:none!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-modes{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ gap:4px!important;margin:0!important;flex:0 0 auto!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-modes button{
+ min-height:32px!important;height:32px!important;padding:3px!important;font-size:11px!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-options{
+ display:grid!important;grid-template-columns:minmax(0,1.8fr) repeat(2,minmax(0,1fr))!important;
+ align-items:end!important;gap:4px!important;margin:0!important;flex:0 0 auto!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-options label{
+ min-width:0!important;flex:auto!important;gap:2px!important;font-size:9px!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-options :is(select,button){
+ min-width:0!important;width:100%!important;height:34px!important;min-height:34px!important;
+ padding:2px 4px!important;font:850 clamp(9px,2vw,12px)/1.1 system-ui,sans-serif!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-hud{
+ display:flex!important;flex-wrap:nowrap!important;gap:3px!important;min-height:25px!important;
+ padding:2px 4px!important;flex:0 0 auto!important;
+ font-size:clamp(9px,2vw,12px)!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-hud strong{
+ font-size:clamp(11px,2.4vw,14px)!important;white-space:nowrap
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-hud span{
+ padding:2px 3px!important;white-space:nowrap
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root #turtle-available{
+ display:none!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-table{
+ display:flex!important;flex-direction:column!important;flex:1 1 auto!important;
+ min-height:0!important;overflow:hidden!important;gap:3px!important;padding:4px!important;
+ margin:0!important;border-width:3px!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-board-tools{
+ display:flex!important;flex-wrap:nowrap!important;min-height:32px!important;
+ flex:0 0 auto!important;gap:4px!important;margin:0!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-board-tools button{
+ min-height:31px!important;height:31px!important;min-width:34px!important;
+ padding:2px 5px!important;font-size:11px!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root #turtle-zoom-hint{
+ display:none!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-board-scroll{
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ flex:1 1 auto!important;min-height:0!important;max-height:none!important;
+ height:auto!important;width:100%!important;padding:0!important;
+ overflow:hidden!important;touch-action:manipulation!important;margin:0!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-board-scroll:not(.turtle-fit-view){
+ display:block!important;overflow:auto!important;touch-action:pan-x pan-y!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-actions{
+ display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+ flex:0 0 auto!important;gap:3px!important;margin:0!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-actions button{
+ min-width:0!important;min-height:33px!important;height:33px!important;
+ padding:2px!important;box-shadow:none!important;
+ font:850 clamp(9px,2.15vw,12px)/1.05 system-ui,sans-serif!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-status{
+ flex:0 0 auto!important;white-space:nowrap!important;text-overflow:ellipsis!important;
+ overflow:hidden!important;min-height:0!important;max-height:17px!important;
+ margin:0!important;padding:1px 3px!important;
+ font:750 10px/1.2 system-ui,sans-serif!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-rewards-drawer{
+ flex:0 0 auto!important;max-height:40%!important;overflow:auto!important;
+ margin:0!important;border-width:1px!important
+}
+body.community-page.arcade-on[data-arcade-game="mahjong"] #mahjong-classic-root .turtle-rewards-summary{
+ padding:6px 9px!important;min-height:27px!important;
+ font-size:clamp(10px,2vw,13px)!important
+}

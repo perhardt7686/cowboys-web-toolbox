@@ -7,8 +7,9 @@ import {
  availablePairs,pairIsLegal,replayTurtleMoves,utcDailyKey,dailyDealSeed
 } from './mahjong-turtle-engine.mjs';
 import {playMahjongSound} from './mahjong-classic-tiles.mjs?v=classic1';
-import {CLASSIC_AWARDS,awardEarned,awardMetric,awardLevel,freshlyEarned,celebrateMahjong} from './mahjong-classic-awards.mjs';
-const HEIGHT=1.16,ZOOMS=[1,1.3,1.6,1.9,2.3];
+import {CLASSIC_AWARDS,awardEarned,awardMetric,awardLevel,freshlyEarned,celebrateMahjong} from './mahjong-classic-awards.mjs?v=awards2';
+import {tileFootprint,fittedTileWidth,displayedTileWidth,normalizeZoom,TILE_ZOOMS,layoutLandscapeControls} from './mahjong-tile-view.mjs';
+const HEIGHT=1.16,ZOOMS=TILE_ZOOMS;
 const $=(root,selector)=>root.querySelector(selector);
 const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n;};
 const pad=n=>String(n).padStart(2,'0');
@@ -66,7 +67,7 @@ export function mountClassicTurtle(root,{userId}){
   destroyed=false,clock=null,resize=null,prefs={sound:false,showFree:false},mode='turtle',lastStatus='';
  try{const val=JSON.parse(window.localStorage.getItem(prefKey)||'{}');
   if(val&&typeof val==='object')prefs={sound:val.sound===true,showFree:val.showFree===true};
-  mode=val?.mode==='road'?'road':'turtle';
+  mode=val?.mode==='road'?'road':'turtle';zoom=normalizeZoom(val?.zoom);
  }catch{}
  // Additive browser-local stats upgrade; keep all v1 game history and Mystery Road RPCs untouched.
  const stats=saved.stats&&typeof saved.stats==='object'?saved.stats:{};
@@ -75,13 +76,15 @@ export function mountClassicTurtle(root,{userId}){
  const counts=['pairs','wins','dailyWins','dailyChain','bestStreak','bestRush','flawlessWins','unassistedWins','noUndoWins','noPauseWins',
   'layoutturtleWins','layouttempleWins','layoutgardenWins','dragonPairs','windPairs','flowerPairs','seasonPairs',
   'bambooPairs','circlesPairs','charactersPairs','mistakes'];
+ for(const kind of ['dragon','wind','flower','season','bamboo','circles','characters'])counts.push('ritualOpen_'+kind,'ritualClose_'+kind);
+ counts.push('ritualFourfold','ritualSevenfold');
  for(const metric of counts){if(!Number.isSafeInteger(stats[metric])||stats[metric]<0)stats[metric]=0;}
  stats.wins=Math.max(stats.wins,saved.history.length);
  stats.dailyWins=Math.max(stats.dailyWins,new Set(saved.history.filter(g=>g.kind==='daily').map(g=>g.date)).size);
  const completed=saved.history.map(g=>g.elapsed).filter(n=>Number.isSafeInteger(n)&&n>0);
  stats.bestWinSeconds=Math.min(...[stats.bestWinSeconds,...completed].filter(n=>Number.isSafeInteger(n)&&n>0),Infinity);
  if(!Number.isFinite(stats.bestWinSeconds))stats.bestWinSeconds=0;
- function savePrefs(){try{window.localStorage.setItem(prefKey,JSON.stringify({...prefs,mode}));}catch{}}
+ function savePrefs(){try{window.localStorage.setItem(prefKey,JSON.stringify({...prefs,mode,zoom}));}catch{}}
  function persist(){
   const cutoff=utcDailyKey(new Date(Date.now()-15*86400000));
   saved.dailies=Object.fromEntries(Object.entries(saved.dailies).filter(([day])=>day>=cutoff));
@@ -97,7 +100,7 @@ export function mountClassicTurtle(root,{userId}){
  <div class="turtle-options"><label>Layout <select id="turtle-layout"><option value="turtle">Classic Turtle · 5 layers</option><option value="temple">Layered Temple · 3 layers</option><option value="garden">Open Garden · 1 layer</option></select></label><button type="button" id="turtle-new">New solvable deal</button><button type="button" id="turtle-restart">Restart layout</button></div>
  <div class="turtle-hud"><strong id="turtle-remaining">144 tiles remain</strong><span id="turtle-pairs">0 / 72 pairs</span><span id="turtle-available">Matching pairs: 0</span><span id="turtle-time">00:00</span></div>
  <p class="turtle-daily-banner" id="turtle-daily-banner" hidden></p>
- <div class="turtle-table"><div class="turtle-board-tools" role="group" aria-label="Turtle board controls"><button type="button" id="turtle-fit">Fit board</button><button type="button" id="turtle-zoom-out" aria-label="Zoom out">−</button><strong id="turtle-zoom-label" aria-live="off">FIT</strong><button type="button" id="turtle-zoom-in" aria-label="Zoom in">+</button><span id="turtle-zoom-hint">Whole board visible</span></div>
+ <div class="turtle-table"><div class="turtle-board-tools" role="group" aria-label="Turtle board controls"><button type="button" id="turtle-fit" aria-label="Fit all 144 tiles" aria-pressed="true">Fit all</button><button type="button" id="turtle-large" aria-label="Large tiles, swipe board to explore" aria-pressed="false">🔍 Large tiles</button><button type="button" id="turtle-zoom-out" aria-label="Zoom out">−</button><strong id="turtle-zoom-label" aria-live="off">FIT</strong><button type="button" id="turtle-zoom-in" aria-label="Zoom in">+</button><span id="turtle-zoom-hint">Whole board visible</span></div>
  <div id="turtle-board-scroll" class="turtle-board-scroll" tabindex="-1"><div id="turtle-board" class="turtle-board" role="group" aria-label="Classic Turtle Mahjong tiles"></div><div id="turtle-pause-screen" class="turtle-pause-screen" hidden><strong>Game paused</strong><span>Progress is saved in this browser.</span><button type="button" id="turtle-resume">Resume</button></div></div>
  <div class="turtle-actions"><button type="button" id="turtle-undo">↶ Undo</button><button type="button" id="turtle-hint">♧ Hint</button><button type="button" id="turtle-pause">⏸ Pause</button><button type="button" id="turtle-show-free" aria-pressed="false">Show free tiles</button><button type="button" id="turtle-sound" aria-pressed="false">Sound off</button></div>
  <p class="turtle-status" id="turtle-status" role="status" aria-live="polite">Choose two matching exposed tiles.</p></div>
@@ -107,6 +110,13 @@ export function mountClassicTurtle(root,{userId}){
  <label>Show <select id="turtle-award-filter" aria-label="Filter Classic Turtle achievements"><option value="all">All challenges</option><option value="earned">Unlocked</option><option value="extreme">Legendary and above</option></select></label></div>
  <div id="turtle-awards-list" class="turtle-awards-list"></div><button type="button" id="turtle-awards-more">Show more challenges</button>
  <p class="turtle-local-note">These Classic Turtle trophies are saved on this browser only. Mystery Road's existing account badges remain separate.</p></section>`;
+ // Keep play in one viewport. Only this mode's locally-earned trophies
+ // live in the expandable gallery; account campaign awards remain untouched.
+ const rewardsDrawer=make('details','turtle-rewards-drawer');
+ rewardsDrawer.id='turtle-rewards-drawer';
+ const rewardsSummary=make('summary','turtle-rewards-summary','🏆 TURTLE TROPHIES · VIEW MASTERY TRIALS');
+ rewardsDrawer.append(rewardsSummary,section.querySelector('.turtle-bottom'),section.querySelector('.turtle-awards'));
+ section.append(rewardsDrawer);
  inside.prepend(section);inside.prepend(tabs);
  const view=sel=>$(section,sel);
  function status(msg){lastStatus=msg;const el=view('#turtle-status');if(el)el.textContent=msg;}
@@ -127,6 +137,15 @@ export function mountClassicTurtle(root,{userId}){
   const record={kind:game.kind,layout:game.layout,date:game.date||null,elapsed:game.elapsed,hints:game.hints,moves:game.moves.length,completedAt:game.completedAt};
   if(saved.history.some(r=>r.kind===record.kind&&r.layout===record.layout&&r.completedAt===record.completedAt))return;
   saved.history.unshift(record);
+  // Count a signature once, at full-board victory, never on a partial match.
+  // Older histories stay intact; rituals are not fabricated retroactively.
+  const deal=buildTurtleDeal(game.layout,game.seed);
+  const pairKind=pair=>faceById(deal.tiles[pair[0]].face).kind;
+  const opener=pairKind(game.moves[0]),closer=pairKind(game.moves.at(-1));
+  stats['ritualOpen_'+opener]=(stats['ritualOpen_'+opener]||0)+1;
+  stats['ritualClose_'+closer]=(stats['ritualClose_'+closer]||0)+1;
+  if(new Set(game.moves.slice(0,4).map(pairKind)).size===4)stats.ritualFourfold++;
+  if(new Set(game.moves.slice(0,12).map(pairKind)).size===7)stats.ritualSevenfold++;
   stats.wins++;
   stats['layout'+game.layout+'Wins']++;
   if(game.misses===0&&game.hints===0&&game.undos===0)stats.flawlessWins++;
@@ -251,17 +270,15 @@ export function mountClassicTurtle(root,{userId}){
  function renderBoard(deal,removed,paused){
   const host=view('#turtle-board'),scroller=view('#turtle-board-scroll');
   if(!host)return;
-  // Fit the entire five-layer footprint on both axes; top layers are offset.
-  // Never assume a 275px phone viewport or a minimum tile size that clips edges.
-  const xs=deal.tiles.map(t=>t.x+t.z*.07),ys=deal.tiles.map(t=>t.y-t.z*.12);
-  const minX=Math.min(...xs),minY=Math.min(...ys);
-  const spanX=Math.max(...xs)+1-minX,spanY=Math.max(...ys)+1-minY;
+  const arcade=document.body.classList.contains('arcade-on')&&document.body.dataset.arcadeGame==='mahjong';
+  layoutLandscapeControls(section,scroller?.parentElement,arcade&&window.matchMedia('(max-height:460px) and (orientation:landscape)').matches,scroller);
+  // Fit the actual five-layer footprint without clipping, then provide an
+  // opt-in enlargement that keeps touch targets at least 44 CSS pixels.
+  const {minX,minY,spanX,spanY}=tileFootprint(deal.tiles,.07,-.12);
   const usableWidth=scroller.clientWidth||Math.max(1,window.innerWidth-50);
-  const usableHeight=scroller.clientHeight||Math.max(1,Math.min(window.innerHeight*.49,470));
-  const fitSize=Math.max(1,Math.floor(Math.min(
-   (usableWidth-20)/spanX,(usableHeight-32)/(spanY*HEIGHT)
-  )));
-  const sz=Math.min(85,Math.max(1,Math.floor(fitSize*ZOOMS[zoom])));
+  const usableHeight=scroller.clientHeight||Math.max(1,Math.min(window.innerHeight*.62,530));
+  const fitSize=fittedTileWidth({width:usableWidth,height:usableHeight,spanX,spanY,ratio:HEIGHT,padX:20,padY:32});
+  const sz=displayedTileWidth(fitSize,zoom,85);
   host.style.setProperty('--turtle-tile-size',sz+'px');
   host.style.width=Math.ceil(16+spanX*sz)+'px';
   host.style.height=Math.ceil(28+spanY*HEIGHT*sz)+'px';
@@ -275,10 +292,13 @@ export function mountClassicTurtle(root,{userId}){
   const fragment=document.createDocumentFragment();
   for(const tile of remaining){const isFree=free.some(f=>f.id===tile.id);const button=faceNode(tile,removed,isFree,sz,minX,minY);button.tabIndex=tile.id===focusId?0:-1;fragment.append(button);}
   host.replaceChildren(fragment);
-  view('#turtle-zoom-label').textContent=zoom===0?'FIT':Math.round(ZOOMS[zoom]*100)+'%';
-  view('#turtle-zoom-hint').textContent=zoom===0?'Whole board visible':'Swipe to pan';
+  view('#turtle-zoom-label').textContent=zoom===0?'FIT':sz+'px';
+  view('#turtle-fit').setAttribute('aria-pressed',String(zoom===0));
+  view('#turtle-large').setAttribute('aria-pressed',String(zoom>0));
+  view('#turtle-zoom-hint').textContent=zoom===0?'Whole board visible':'Swipe to pan · Fit all returns';
   view('#turtle-zoom-out').disabled=zoom===0;view('#turtle-zoom-in').disabled=zoom===ZOOMS.length-1;
   const pauseOverlay=view('#turtle-pause-screen');pauseOverlay.hidden=!paused;
+  if(paused){scroller.scrollLeft=0;scroller.scrollTop=0;}
   host.inert=paused;host.setAttribute('aria-hidden',String(paused));
   if(last&&!paused&&focusId!==undefined)host.querySelector(`[data-tile-id="${focusId}"]`)?.focus({preventScroll:true});
  }
@@ -318,7 +338,8 @@ export function mountClassicTurtle(root,{userId}){
   const earned=new Set(saved.achievements),filter=awardFilter;
   const available=CLASSIC_AWARDS.filter(a=>filter==='earned'?earned.has(a.id):filter==='extreme'?awardLevel(a.grade)>=7:true);
   available.sort((a,b)=>Number(earned.has(b.id))-Number(earned.has(a.id))||awardLevel(a.grade)-awardLevel(b.grade));
-  view('#turtle-awards-count').textContent=earned.size+' / '+CLASSIC_AWARDS.length+' trophies unlocked · '+available.length+' shown in this category';
+  view('#turtle-awards-count').textContent=earned.size+' / '+CLASSIC_AWARDS.length+' Turtle-only trophies unlocked · '+available.length+' shown';
+  rewardsSummary.textContent='🏆 TURTLE TROPHIES · '+earned.size+' / '+CLASSIC_AWARDS.length+' UNLOCKED · OPEN GALLERY';
   const list=view('#turtle-awards-list');list.replaceChildren();
   for(const award of available.slice(0,awardLimit)){
    const unlocked=earned.has(award.id);
@@ -356,8 +377,9 @@ export function mountClassicTurtle(root,{userId}){
  view('#turtle-sound').addEventListener('click',()=>{prefs.sound=!prefs.sound;savePrefs();render();sound('select');});
  view('#turtle-award-filter').addEventListener('change',event=>{awardFilter=event.target.value;awardLimit=30;renderAchievements();});
  view('#turtle-awards-more').addEventListener('click',()=>{awardLimit+=30;renderAchievements();});
- const changeZoom=z=>{zoom=Math.max(0,Math.min(ZOOMS.length-1,z));render();};
+ const changeZoom=z=>{zoom=normalizeZoom(z);savePrefs();render();const scroll=view('#turtle-board-scroll');if(zoom){scroll.scrollLeft=Math.max(0,(scroll.scrollWidth-scroll.clientWidth)/2);scroll.scrollTop=Math.max(0,(scroll.scrollHeight-scroll.clientHeight)/2);}else{scroll.scrollLeft=0;scroll.scrollTop=0;}};
  view('#turtle-fit').addEventListener('click',()=>changeZoom(0));
+ view('#turtle-large').addEventListener('click',()=>changeZoom(zoom>0?0:1));
  view('#turtle-zoom-out').addEventListener('click',()=>changeZoom(zoom-1));
  view('#turtle-zoom-in').addEventListener('click',()=>changeZoom(zoom+1));
  const keyHandler=event=>{

@@ -19,7 +19,7 @@ async def install_fixture(page):
       root.style.cssText='box-sizing:border-box;width:min(100%,950px);max-width:100%;padding:10px;margin:10px auto;background:#fffaf1;';
       const inside=document.createElement('div');inside.id='mahjong-inside';inside.hidden=false;
       root.append(inside);document.body.append(root);
-      const {mountClassicTurtle}=await import('/mahjong-turtle-ui.mjs?v=turtle1');
+      const {mountClassicTurtle}=await import('/mahjong-turtle-ui.mjs?v=turtle4-large1');
       window.__turtleUnmount=mountClassicTurtle(root,{userId:'synthetic-turtle-test'});
     }""")
     await expect(page.locator('#mahjong-classic-root .turtle-tile')).to_have_count(144)
@@ -51,8 +51,8 @@ async def main():
  async with async_playwright() as p:
   browser=await p.chromium.launch(headless=True)
   try:
-   for width in (375,390,430,768):
-    page=await browser.new_page(viewport={'width':width,'height':844},has_touch=True,device_scale_factor=1)
+   for width,height in ((375,667),(390,844),(430,932),(768,1024)):
+    page=await browser.new_page(viewport={'width':width,'height':height},has_touch=True,device_scale_factor=1)
     errors=[]
     page.on('pageerror',lambda err:errors.append(str(err)))
     await install_fixture(page)
@@ -69,15 +69,24 @@ async def main():
       document.documentElement.classList.add('arcade-on');
       document.body.dataset.arcadeGame='mahjong';
       document.body.dataset.arcadeScene='play';
-      document.getElementById('mahjong-root').classList.add('arcade-game-active');
+      const host=document.getElementById('mahjong-root');
+      host.classList.add('arcade-game-active');
+      host.style.height=Math.max(450,innerHeight-120)+'px';
+      document.getElementById('mahjong-inside').style.height='100%';
     }""")
     assert await page.locator('#turtle-zoom-in').is_visible(),'Turtle must be playable in real Arcade mode'
+    await page.wait_for_timeout(100)
     await assert_board_fits(page,'arcade scene')
+    bounds=await page.locator('.turtle-actions').bounding_box()
+    assert bounds and bounds['y']+bounds['height']<=height+2,(width,height,bounds)
+    assert not await page.locator('#turtle-rewards-drawer').get_attribute('open')
     await page.evaluate("""()=>{
       document.body.classList.remove('arcade-ready','arcade-on');
       document.documentElement.classList.remove('arcade-on');
       delete document.body.dataset.arcadeGame;delete document.body.dataset.arcadeScene;
-      document.getElementById('mahjong-root').classList.remove('arcade-game-active');
+      const host=document.getElementById('mahjong-root');
+      host.classList.remove('arcade-game-active');host.style.removeProperty('height');
+      document.getElementById('mahjong-inside').style.removeProperty('height');
     }""")
     assert await page.locator('#turtle-hint').is_visible()
     await page.locator('#turtle-zoom-in').tap()
@@ -93,11 +102,17 @@ async def main():
     await expect(page.locator('.turtle-tile.is-selected')).to_have_count(1)
     await page.locator(f'.turtle-tile[data-tile-id="{pair[1]}"]').tap()
     await expect(page.locator('.turtle-tile')).to_have_count(142)
-    await expect(page.locator('#turtle-awards-count')).to_contain_text('/ 195 trophies')
+    await expect(page.locator('#turtle-rewards-drawer')).to_be_visible()
+    assert not await page.locator('#turtle-rewards-drawer').get_attribute('open')
+    await page.locator('.turtle-rewards-summary').click()
+    await expect(page.locator('#turtle-awards-count')).to_contain_text('/ 211 Turtle-only trophies')
     assert await page.locator('#turtle-awards-list .turtle-award.is-earned').count()>=1
     await page.locator('#turtle-award-filter').select_option('extreme')
     assert await page.locator('#turtle-awards-list .turtle-award').count()>0
     await page.locator('#turtle-award-filter').select_option('all')
+    await page.locator('.turtle-rewards-summary').click()
+    partial=await page.evaluate("""()=>{const stats=JSON.parse(localStorage.getItem('cowboy-mahjong-turtle-v1:synthetic-turtle-test')).stats;return Object.entries(stats).filter(([k])=>k.startsWith('ritual')).reduce((n,[,v])=>n+v,0)}""")
+    assert partial==0,partial
     await page.locator('#turtle-pause').tap()
     await expect(page.locator('#turtle-pause-screen')).to_be_visible()
     await page.reload(wait_until='domcontentloaded')
@@ -107,7 +122,7 @@ async def main():
       const root=document.createElement('section');root.id='mahjong-root';root.className='mahjong-game';
       root.style.cssText='width:min(100%,950px);padding:10px;margin:10px auto;background:#fffaf1;';
       const inside=document.createElement('div');inside.id='mahjong-inside';root.append(inside);document.body.append(root);
-      const {mountClassicTurtle}=await import('/mahjong-turtle-ui.mjs?v=turtle1');
+      const {mountClassicTurtle}=await import('/mahjong-turtle-ui.mjs?v=turtle4-large1');
       window.__turtleUnmount=mountClassicTurtle(root,{userId:'synthetic-turtle-test'});
     }""")
     await expect(page.locator('.turtle-tile')).to_have_count(142)
@@ -147,9 +162,11 @@ async def main():
      await expect(page.locator('.mahjong-spectacle-words strong')).to_have_text('TURTLE MASTER!')
      awards=await page.evaluate("""()=>{
        const saved=JSON.parse(localStorage.getItem('cowboy-mahjong-turtle-v1:synthetic-turtle-test'));
-       return {earned:saved.achievements.length,pairs:saved.stats.pairs,wins:saved.stats.wins,streak:saved.stats.bestStreak};
+       return {earned:saved.achievements.length,pairs:saved.stats.pairs,wins:saved.stats.wins,streak:saved.stats.bestStreak,
+       open:['dragon','wind','flower','season','bamboo','circles','characters'].reduce((n,k)=>n+(saved.stats['ritualOpen_'+k]||0),0),
+       close:['dragon','wind','flower','season','bamboo','circles','characters'].reduce((n,k)=>n+(saved.stats['ritualClose_'+k]||0),0)};
      }""")
-     assert awards['earned']>=10 and awards['pairs']>=72 and awards['wins']>=1 and awards['streak']>=50,awards
+     assert awards['earned']>=10 and awards['pairs']>=72 and awards['wins']>=1 and awards['streak']>=50 and awards['open']==1 and awards['close']==1,awards
      await page.locator('button[data-kind="daily"]').tap()
      await expect(page.locator('.turtle-tile')).to_have_count(144)
      await page.locator('button[data-kind="free"]').tap()
