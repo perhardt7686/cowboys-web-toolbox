@@ -21,3 +21,23 @@ export function displayedTileWidth(fitted,zoom,cap=102){
  return Math.min(cap,Math.max(Math.round(fitted*TILE_ZOOMS[index]),
    Math.round(LARGE_TILE_PIXELS*TILE_ZOOMS[index]/TILE_ZOOMS[1])));
 }
+
+
+// Short landscape game scenes need a separate scrollable control rail rather
+// than consuming the tile viewport with stacked buttons. Move existing nodes
+// only, preserving their listeners, focus behavior and original portrait order.
+const landscapeLayouts=new WeakMap();
+export function layoutLandscapeControls(container,board,enabled){
+ if(!container||!board)return;
+ const current=landscapeLayouts.get(container);
+ if(enabled&&!current){
+  const ordered=[...container.children].filter(c=>!c.classList.contains('mahjong-pair-celebration'));
+  const rail=document.createElement('div');rail.className='mahjong-landscape-rail';
+  rail.setAttribute('aria-label','Game controls');
+  for(const child of ordered)if(child!==board)rail.append(child);
+  container.append(rail);landscapeLayouts.set(container,{ordered,rail});
+ }else if(!enabled&&current){
+  for(const node of current.ordered)container.append(node);
+  current.rail.remove();landscapeLayouts.delete(container);
+ }
+}

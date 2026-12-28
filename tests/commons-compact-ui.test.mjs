@@ -35,12 +35,18 @@ test('Coco portraits are removed but protected member avatars remain',()=>{
  assert.match(arcade,/drawing-studio-toggle/);
 });
 
-test('Mahjong fits both height and width, leaving actions in a single row',()=>{
+test('Mahjong fits both height and width, leaving accessible actions and optional tile pan',async()=>{
+ const [geometry,largeCss]=await Promise.all(['docs/mahjong-tile-view.mjs','docs/mahjong-large-tiles.css'].map(source));
  assert.ok(mahjong.includes('wrap?.clientHeight'),'Board must fit available height');
- assert.ok(mahjong.includes('Math.min((available-26)/8.55'),'Tile layout must use two-axis fit');
+ assert.ok(mahjong.includes('fittedTileWidth({width:available,height:availableHeight'),'Measured fit uses BOTH axes');
+ assert.match(geometry,/Math\.min\(\(width-padX\)\/spanX,\(height-padY\)\/\(spanY\*ratio\)\)/);
+ assert.match(mahjong,/displayedTileWidth\(fitted,boardZoomIndex\)/);
+ assert.match(mahjong,/mahjong-large-button/);
  assert.match(css,/#mahjong-board-wrap/);
  assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
- assert.match(css,/overflow:hidden!important;touch-action:manipulation!important/);
+ assert.match(largeCss,/mahjong-fit-view\{overflow:hidden!important/);
+ assert.match(largeCss,/mahjong-large-view\{[\s\S]*?overflow:auto!important;touch-action:pan-x pan-y!important/);
+ assert.match(html,/mahjong-large-tiles\.css\?v=large1/);
 });
 
 test('License photo history preserves authorizations and existing records',()=>{

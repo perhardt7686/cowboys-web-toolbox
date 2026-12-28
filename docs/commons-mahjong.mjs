@@ -4,7 +4,7 @@ import {isTileFree,countLegalPairs,adjacentMahjongTile} from './mahjong-moves.mj
 import {visualForTile} from './mahjong-kids-palette.mjs?v=kid7';
 import {addClassicTileArtwork,classicFaceForTile,playMahjongSound} from './mahjong-classic-tiles.mjs?v=classic1';
 import {mountClassicTurtle} from './mahjong-turtle-ui.mjs?v=turtle4-large1';
-import {tileFootprint,fittedTileWidth,displayedTileWidth,normalizeZoom,TILE_ZOOMS} from './mahjong-tile-view.mjs';
+import {tileFootprint,fittedTileWidth,displayedTileWidth,normalizeZoom,TILE_ZOOMS,layoutLandscapeControls} from './mahjong-tile-view.mjs';
 import {mountNatureRoad,MYSTERY_ROAD_TOTAL,roadRegion,roadEncounter} from './mahjong-nature-road.mjs?v=nature2';
 import {roadVisitDue,roadVictoryMessage} from './mahjong-road-invitations.mjs';
 import {celebrateMahjong} from './mahjong-classic-awards.mjs?v=awards2';
@@ -290,6 +290,7 @@ if(board&&config?.enabled===true&&location.pathname.endsWith('community.html')){
   // table stable after a match. No arbitrary 15px floor may clip a fitted board.
   const wrap=$('mahjong-board-wrap');
   const arcade=document.body.classList.contains('arcade-on')&&document.body.dataset.arcadeGame==='mahjong';
+  layoutLandscapeControls(wrap?.parentElement,wrap,arcade&&window.matchMedia('(max-height:460px) and (orientation:landscape)').matches);
   const {minX,minY,spanX,spanY}=tileFootprint(runState.tiles||[],.12,-.12);
   const available=wrap?.clientWidth||el.clientWidth||360;
   const availableHeight=arcade?(wrap?.clientHeight||Math.max(1,window.innerHeight-160)):Infinity;

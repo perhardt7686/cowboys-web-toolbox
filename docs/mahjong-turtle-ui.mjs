@@ -8,7 +8,7 @@ import {
 } from './mahjong-turtle-engine.mjs';
 import {playMahjongSound} from './mahjong-classic-tiles.mjs?v=classic1';
 import {CLASSIC_AWARDS,awardEarned,awardMetric,awardLevel,freshlyEarned,celebrateMahjong} from './mahjong-classic-awards.mjs?v=awards2';
-import {tileFootprint,fittedTileWidth,displayedTileWidth,normalizeZoom,TILE_ZOOMS} from './mahjong-tile-view.mjs';
+import {tileFootprint,fittedTileWidth,displayedTileWidth,normalizeZoom,TILE_ZOOMS,layoutLandscapeControls} from './mahjong-tile-view.mjs';
 const HEIGHT=1.16,ZOOMS=TILE_ZOOMS;
 const $=(root,selector)=>root.querySelector(selector);
 const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n;};
@@ -270,6 +270,8 @@ export function mountClassicTurtle(root,{userId}){
  function renderBoard(deal,removed,paused){
   const host=view('#turtle-board'),scroller=view('#turtle-board-scroll');
   if(!host)return;
+  const arcade=document.body.classList.contains('arcade-on')&&document.body.dataset.arcadeGame==='mahjong';
+  layoutLandscapeControls(scroller?.parentElement,scroller,arcade&&window.matchMedia('(max-height:460px) and (orientation:landscape)').matches);
   // Fit the actual five-layer footprint without clipping, then provide an
   // opt-in enlargement that keeps touch targets at least 44 CSS pixels.
   const {minX,minY,spanX,spanY}=tileFootprint(deal.tiles,.07,-.12);
