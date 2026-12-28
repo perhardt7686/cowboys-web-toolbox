@@ -72,28 +72,35 @@ body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-inside .mahjong
 body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root .turtle-board-scroll:not(.turtle-fit-view){
  display:block!important;overflow:auto!important;touch-action:pan-x pan-y!important
 }
-/* A two-column, independently scrollable control rail leaves the whole
-   short landscape stage available to the board. Portrait order is unchanged. */
+/* The standalone launch remains big and glowing before entering the Arcade.
+   Once its game is open, the mode tabs replace that duplicate launcher. */
+body.community-page.arcade-on[data-arcade-game=mahjong][data-arcade-scene=play] #mahjong-root.arcade-game-active > .mahjong-classic-launch{display:none!important}
+/* Short landscape: all Turtle controls (including deal, mode and trophies)
+   share an independent scrolling rail. The actual board keeps the full height. */
 @media(max-height:460px) and (orientation:landscape){
  body.community-page.arcade-on[data-arcade-game=mahjong][data-arcade-scene=play] #mahjong-inside > .mahjong-game-zone:has(>.mahjong-landscape-rail),
- body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root .turtle-table:has(>.mahjong-landscape-rail){
+ body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-root[data-mahjong-mode=turtle] #mahjong-inside > #mahjong-classic-root:has(>.mahjong-landscape-rail){
   display:grid!important;grid-template-columns:minmax(0,1fr) minmax(280px,.8fr)!important;
   grid-template-rows:minmax(0,1fr)!important;gap:5px!important;min-height:0!important
  }
- body.community-page.arcade-on[data-arcade-game=mahjong] :is(.mahjong-game-zone,.turtle-table) > .mahjong-landscape-rail{
+ body.community-page.arcade-on[data-arcade-game=mahjong] :is(.mahjong-game-zone,#mahjong-classic-root) > .mahjong-landscape-rail{
   grid-column:2;grid-row:1;min-width:0;min-height:0;max-height:100%;
   overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
   display:flex;flex-direction:column;gap:4px;align-items:stretch
  }
- body.community-page.arcade-on[data-arcade-game=mahjong] :is(.mahjong-game-zone,.turtle-table) > .mahjong-landscape-rail > *{
+ body.community-page.arcade-on[data-arcade-game=mahjong] :is(.mahjong-game-zone,#mahjong-classic-root) > .mahjong-landscape-rail > *{
   flex:0 0 auto!important;min-width:0
  }
  body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-inside .mahjong-game-zone .mahjong-landscape-rail .mahjong-view-tools,
  body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root .mahjong-landscape-rail .turtle-board-tools{
   order:-1;flex-wrap:wrap!important;gap:3px!important
  }
- body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-inside :is(#mahjong-board-wrap,#turtle-board-scroll):has(+.mahjong-landscape-rail){
+ body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-inside #mahjong-board-wrap:has(+.mahjong-landscape-rail),
+ body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root > .turtle-table:has(+.mahjong-landscape-rail){
   grid-column:1;grid-row:1;min-width:0!important;min-height:0!important;height:100%!important;max-height:100%!important
+ }
+ body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root > .turtle-table:has(+.mahjong-landscape-rail) #turtle-board-scroll{
+  flex:1 1 auto!important;min-height:0!important;height:100%!important;max-height:100%!important
  }
  body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root .mahjong-landscape-rail .turtle-actions{
   grid-template-columns:repeat(3,minmax(0,1fr))!important

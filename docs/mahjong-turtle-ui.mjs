@@ -271,7 +271,7 @@ export function mountClassicTurtle(root,{userId}){
   const host=view('#turtle-board'),scroller=view('#turtle-board-scroll');
   if(!host)return;
   const arcade=document.body.classList.contains('arcade-on')&&document.body.dataset.arcadeGame==='mahjong';
-  layoutLandscapeControls(scroller?.parentElement,scroller,arcade&&window.matchMedia('(max-height:460px) and (orientation:landscape)').matches);
+  layoutLandscapeControls(section,scroller?.parentElement,arcade&&window.matchMedia('(max-height:460px) and (orientation:landscape)').matches,scroller);
   // Fit the actual five-layer footprint without clipping, then provide an
   // opt-in enlargement that keeps touch targets at least 44 CSS pixels.
   const {minX,minY,spanX,spanY}=tileFootprint(deal.tiles,.07,-.12);

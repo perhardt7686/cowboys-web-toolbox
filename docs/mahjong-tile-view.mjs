@@ -27,16 +27,19 @@ export function displayedTileWidth(fitted,zoom,cap=102){
 // than consuming the tile viewport with stacked buttons. Move existing nodes
 // only, preserving their listeners, focus behavior and original portrait order.
 const landscapeLayouts=new WeakMap();
-export function layoutLandscapeControls(container,board,enabled){
+export function layoutLandscapeControls(container,board,enabled,nestedBoard=null){
  if(!container||!board)return;
  const current=landscapeLayouts.get(container);
  if(enabled&&!current){
   const ordered=[...container.children].filter(c=>!c.classList.contains('mahjong-pair-celebration'));
   const rail=document.createElement('div');rail.className='mahjong-landscape-rail';
   rail.setAttribute('aria-label','Game controls');
+  const nestedOrdered=nestedBoard?[...board.children]:[];
   for(const child of ordered)if(child!==board)rail.append(child);
-  container.append(rail);landscapeLayouts.set(container,{ordered,rail});
+  for(const child of nestedOrdered)if(child!==nestedBoard)rail.append(child);
+  container.append(rail);landscapeLayouts.set(container,{ordered,nestedOrdered,rail,board});
  }else if(!enabled&&current){
+  for(const node of current.nestedOrdered)current.board.append(node);
   for(const node of current.ordered)container.append(node);
   current.rail.remove();landscapeLayouts.delete(container);
  }

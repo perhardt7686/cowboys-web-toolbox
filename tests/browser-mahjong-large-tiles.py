@@ -29,6 +29,7 @@ export function createClient(){return {
 async def open_fixture(page,mode):
     await page.goto(URL,wait_until='domcontentloaded')
     await expect(page.locator('#mahjong-toggle')).to_be_visible()
+    await expect(page.locator('#mahjong-classic-launch')).to_be_visible()
     await page.locator('#mahjong-toggle').click()
     await page.locator(f'.turtle-mode-tabs button[data-mode="{mode}"]').click()
     await page.evaluate("""()=>{
@@ -43,10 +44,12 @@ async def open_fixture(page,mode):
     }""")
     await page.wait_for_timeout(200)
     await expect(page.locator('#mahjong-root')).to_have_attribute('data-mahjong-mode',mode)
+    await expect(page.locator('#mahjong-classic-launch')).to_be_hidden()
+    await expect(page.locator('.turtle-mode-tabs')).to_be_visible()
 async def measure(page,wrap_selector,tile_selector):
     return await page.locator(wrap_selector).evaluate("""(w,selector)=>{
       const box=w.getBoundingClientRect(),tiles=[...w.querySelectorAll(selector)].map(e=>e.getBoundingClientRect());
-      return {pixels:tiles[0]?.width??0,count:tiles.length,viewport:[w.clientWidth,w.clientHeight],scroll:[w.scrollWidth,w.scrollHeight],
+      return {pixels:tiles[0]?.width??0,count:tiles.length,viewport:[w.clientWidth,w.clientHeight],scroll:[w.scrollWidth,w.scrollHeight],rect:{top:box.top,bottom:box.bottom,left:box.left,right:box.right},
        outside:tiles.filter(r=>r.left<box.left-2||r.right>box.right+2||r.top<box.top-2||r.bottom>box.bottom+2).length,
        overflow:getComputedStyle(w).overflow,scrollOrigin:[w.scrollLeft,w.scrollTop]}
     }""",tile_selector)
@@ -73,6 +76,7 @@ async def run_case(browser,mode,width,height):
       # Initial all-tiles fit at the measured real board viewport.
       pre=await measure(page,wrap,tile)
       assert pre['count']==count and pre['outside']==0 and pre['pixels']>0 and min(pre['viewport'])>20,(mode,width,height,pre)
+      assert pre['rect']['top']>=-1 and pre['rect']['bottom']<=height+1,(mode,width,height,pre)
       await page.locator(large).tap()
       await expect(page.locator(large)).to_have_attribute('aria-pressed','true')
       enlarged=await measure(page,wrap,tile)
