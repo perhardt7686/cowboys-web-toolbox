@@ -19,7 +19,7 @@ async def install_fixture(page):
       root.style.cssText='box-sizing:border-box;width:min(100%,950px);max-width:100%;padding:10px;margin:10px auto;background:#fffaf1;';
       const inside=document.createElement('div');inside.id='mahjong-inside';inside.hidden=false;
       root.append(inside);document.body.append(root);
-      const {mountClassicTurtle}=await import('/mahjong-turtle-ui.mjs?v=turtle3');
+      const {mountClassicTurtle}=await import('/mahjong-turtle-ui.mjs?v=turtle4-large1');
       window.__turtleUnmount=mountClassicTurtle(root,{userId:'synthetic-turtle-test'});
     }""")
     await expect(page.locator('#mahjong-classic-root .turtle-tile')).to_have_count(144)
@@ -122,7 +122,7 @@ async def main():
       const root=document.createElement('section');root.id='mahjong-root';root.className='mahjong-game';
       root.style.cssText='width:min(100%,950px);padding:10px;margin:10px auto;background:#fffaf1;';
       const inside=document.createElement('div');inside.id='mahjong-inside';root.append(inside);document.body.append(root);
-      const {mountClassicTurtle}=await import('/mahjong-turtle-ui.mjs?v=turtle3');
+      const {mountClassicTurtle}=await import('/mahjong-turtle-ui.mjs?v=turtle4-large1');
       window.__turtleUnmount=mountClassicTurtle(root,{userId:'synthetic-turtle-test'});
     }""")
     await expect(page.locator('.turtle-tile')).to_have_count(142)

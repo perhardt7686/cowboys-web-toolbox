@@ -7,6 +7,10 @@ on:
       - 'docs/community.html'
       - 'tests/mahjong-turtle.test.mjs'
       - 'tests/browser-mahjong-turtle.py'
+      - 'tests/browser-mahjong-large-tiles.py'
+      - 'tests/mahjong-tile-view.test.mjs'
+      - 'docs/mahjong-tile-view.mjs'
+      - 'docs/mahjong-large-tiles.css'
       - '.github/workflows/mahjong-turtle-acceptance.yml'
   push:
     branches: [main]
@@ -16,6 +20,10 @@ on:
       - 'docs/community.html'
       - 'tests/mahjong-turtle.test.mjs'
       - 'tests/browser-mahjong-turtle.py'
+      - 'tests/browser-mahjong-large-tiles.py'
+      - 'tests/mahjong-tile-view.test.mjs'
+      - 'docs/mahjong-tile-view.mjs'
+      - 'docs/mahjong-large-tiles.css'
       - '.github/workflows/mahjong-turtle-acceptance.yml'
   workflow_dispatch:
 permissions:
@@ -53,11 +61,15 @@ jobs:
           python -m http.server 8765 --directory docs >/tmp/turtle-http.log 2>&1 &
           python tests/browser-mahjong-turtle.py
           python tests/browser-mahjong-kids.py
+          python tests/browser-mahjong-large-tiles.py
       - name: Preserve visual proof
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: mahjong-turtle-144-mobile
-          path: reports/mahjong-turtle-*.png
+          path: |
+            reports/mahjong-turtle-*.png
+            reports/mahjong-large-*.png
+            reports/mahjong-fit-*.png
           if-no-files-found: ignore
           retention-days: 7

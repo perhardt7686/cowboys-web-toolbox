@@ -1,0 +1,96 @@
+/* Ana's mobile readability option. Loaded after all Arcade skins, to keep its
+   controls active in the real full-screen game, not merely the Commons view. */
+body.community-page :is(#mahjong-fit-button,#turtle-fit,#mahjong-large-button,#turtle-large){
+ font-weight:900;white-space:nowrap
+}
+body.community-page :is(#mahjong-large-button,#turtle-large){
+ background:linear-gradient(135deg,#ffecb2,#f7ba48)!important;
+ color:#30223a!important;border-color:#ffeb99!important;
+ box-shadow:0 0 0 2px #b37c44,0 0 9px #e6af67!important
+}
+body.community-page :is(#mahjong-large-button,#turtle-large)[aria-pressed=true]{
+ background:#165b46!important;color:#fff8db!important;border-color:#b0e5a0!important
+}
+body.community-page :is(#mahjong-fit-button,#turtle-fit)[aria-pressed=true]{outline:2px solid #97e1b7;outline-offset:-2px}
+body.community-page :is(.mahjong-view-tools,.turtle-board-tools) button:focus-visible{outline:3px solid #9fffea;outline-offset:2px}
+body.community-page #mahjong-board-wrap.mahjong-large-view{
+ display:block;overflow:auto!important;touch-action:pan-x pan-y!important;
+ overscroll-behavior:contain;max-height:min(67dvh,540px)
+}
+body.community-page #mahjong-board-wrap.mahjong-large-view #mahjong-board{
+ max-height:none!important;min-width:0!important;margin:0!important;touch-action:pan-x pan-y
+}
+body.community-page #mahjong-board-wrap.mahjong-fit-view{overflow:hidden!important}
+body.community-page #mahjong-board-wrap.mahjong-fit-view #mahjong-board{margin:auto!important}
+body.community-page #mahjong-classic-root .turtle-board-scroll:not(.turtle-fit-view){
+ overflow:auto!important;touch-action:pan-x pan-y!important
+}
+body.community-page #mahjong-classic-root .turtle-board-scroll:not(.turtle-fit-view) .turtle-board{touch-action:pan-x pan-y}
+body.community-page:not(.arcade-on) #mahjong-classic-root .turtle-board-scroll{
+ height:clamp(230px,62dvh,530px);min-height:0;max-height:none
+}
+body.community-page #mahjong-classic-root .turtle-board-scroll.turtle-fit-view{
+ display:flex;align-items:center;justify-content:center
+}
+body.community-page #mahjong-classic-root .turtle-board-scroll.turtle-fit-view .turtle-board{flex:none}
+/* Let fit-mode art scale with the actual tile instead of drawing glyphs beyond
+   the face at tiny sizes. At Large / 44px the original detailed art is retained. */
+body.community-page #mahjong-classic-root .turtle-tile .turtle-number{font-size:clamp(7px,calc(var(--turtle-tile-size)*.51),38px)}
+body.community-page #mahjong-classic-root .turtle-tile .turtle-unit{font-size:clamp(5px,calc(var(--turtle-tile-size)*.31),22px)}
+body.community-page #mahjong-classic-root .turtle-tile .turtle-hanzi{font-size:clamp(8px,calc(var(--turtle-tile-size)*.67),50px)}
+body.community-page #mahjong-classic-root .turtle-tile .turtle-white-dragon{font-size:clamp(8px,calc(var(--turtle-tile-size)*.72),50px)}
+body.community-page #mahjong-classic-root .turtle-tile .turtle-dot{width:clamp(2px,calc(var(--turtle-tile-size)*.17),15px)}
+body.community-page #mahjong-classic-root .turtle-tile .turtle-stem{width:clamp(2px,calc(var(--turtle-tile-size)*.12),9px);height:clamp(4px,calc(var(--turtle-tile-size)*.31),27px)}
+body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-inside .mahjong-game-zone .mahjong-view-tools,
+body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root .turtle-board-tools{
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ flex:0 0 auto!important;flex-wrap:nowrap!important;gap:4px!important;
+ min-width:0!important;min-height:44px!important;padding:0!important;margin:0!important
+}
+body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-inside .mahjong-game-zone .mahjong-view-tools button,
+body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root .turtle-board-tools button{
+ min-width:44px!important;min-height:44px!important;height:44px!important;
+ padding:4px 5px!important;font:900 clamp(10px,2.8vw,13px)/1.1 system-ui,sans-serif!important
+}
+body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-inside .mahjong-game-zone .mahjong-view-tools strong,
+body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root .turtle-board-tools strong{
+ min-width:31px!important;max-width:45px!important;font-size:11px!important;text-align:center
+}
+body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-inside .mahjong-game-zone #mahjong-board-wrap.mahjong-large-view{
+ display:block!important;overflow:auto!important;touch-action:pan-x pan-y!important;
+ max-height:none!important;min-height:0!important
+}
+body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-inside .mahjong-game-zone #mahjong-board-wrap.mahjong-large-view #mahjong-board{
+ max-height:none!important;margin:0!important
+}
+body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-inside .mahjong-game-zone #mahjong-board-wrap.mahjong-fit-view{
+ overflow:hidden!important;touch-action:manipulation!important
+}
+body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-inside .mahjong-game-zone #mahjong-board-wrap.mahjong-fit-view #mahjong-board{
+ max-height:none!important;margin:auto!important
+}
+body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root .turtle-board-scroll:not(.turtle-fit-view){
+ display:block!important;overflow:auto!important;touch-action:pan-x pan-y!important
+}
+/* Keep the two essential controls and a playable pan viewport on very short
+   landscape phones. Fine-grained +/- controls remain present and accessible. */
+@media(max-height:460px) and (orientation:landscape){
+ body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-inside .mahjong-game-zone .mahjong-view-tools,
+ body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root .turtle-board-tools{gap:6px!important}
+ body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root .turtle-table{
+  display:grid!important;grid-template-columns:minmax(0,1fr) minmax(190px,.55fr)!important;
+  grid-template-rows:auto auto minmax(0,1fr)!important;gap:4px!important
+ }
+ body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root .turtle-board-scroll{
+  grid-column:1;grid-row:1/4;min-width:0!important;height:100%!important
+ }
+ body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root .turtle-board-tools{
+  grid-column:2;grid-row:1;flex-wrap:wrap!important;gap:3px!important
+ }
+ body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root .turtle-actions{
+  grid-column:2;grid-row:2;grid-template-columns:repeat(3,minmax(0,1fr))!important
+ }
+ body.community-page.arcade-on[data-arcade-game=mahjong] #mahjong-classic-root .turtle-status{
+  grid-column:2;grid-row:3;align-self:start
+ }
+}

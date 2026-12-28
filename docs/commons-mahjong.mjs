@@ -3,7 +3,8 @@ import {createAuthStorage} from './auth-flow.mjs?v=recovery1';
 import {isTileFree,countLegalPairs,adjacentMahjongTile} from './mahjong-moves.mjs?v=keyboard1';
 import {visualForTile} from './mahjong-kids-palette.mjs?v=kid7';
 import {addClassicTileArtwork,classicFaceForTile,playMahjongSound} from './mahjong-classic-tiles.mjs?v=classic1';
-import {mountClassicTurtle} from './mahjong-turtle-ui.mjs?v=turtle3';
+import {mountClassicTurtle} from './mahjong-turtle-ui.mjs?v=turtle4-large1';
+import {tileFootprint,fittedTileWidth,displayedTileWidth,normalizeZoom,TILE_ZOOMS} from './mahjong-tile-view.mjs';
 import {mountNatureRoad,MYSTERY_ROAD_TOTAL,roadRegion,roadEncounter} from './mahjong-nature-road.mjs?v=nature2';
 import {roadVisitDue,roadVictoryMessage} from './mahjong-road-invitations.mjs';
 import {celebrateMahjong} from './mahjong-classic-awards.mjs?v=awards2';
@@ -50,8 +51,8 @@ if(board&&config?.enabled===true&&location.pathname.endsWith('community.html')){
  let dialogTimer=null,turtleCleanup=null,natureRoad=null,roadVisitTimer=null;
  const prefsKey='cowboy-mahjong-display-v1';
  function loadPrefs(){
-  try{const s=JSON.parse(window.localStorage.getItem(prefsKey)||'{}');return {tileset:s.tileset==='family'?'family':'classic',sound:s.sound===true,showFree:s.showFree===true};}
-  catch{return {tileset:'classic',sound:false,showFree:false};}
+  try{const s=JSON.parse(window.localStorage.getItem(prefsKey)||'{}');return {tileset:s.tileset==='family'?'family':'classic',sound:s.sound===true,showFree:s.showFree===true,zoom:normalizeZoom(s.zoom)};}
+  catch{return {tileset:'classic',sound:false,showFree:false,zoom:0};}
  }
  let prefs=loadPrefs(),sessionSeconds=0,sessionRunKey=null,clockTimer=null;
  function savePrefs(){try{window.localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}}
@@ -71,8 +72,8 @@ if(board&&config?.enabled===true&&location.pathname.endsWith('community.html')){
   if(el)el.textContent='Session '+String(Math.floor(sessionSeconds/60)).padStart(2,'0')+':'+String(sessionSeconds%60).padStart(2,'0');
  }
  // Default = entire board in view. Opt-in zoom keeps touch targets legible.
- let boardZoomIndex=0;
- const boardZoomLevels=[1,1.25,1.55,1.9];
+ let boardZoomIndex=prefs.zoom;
+ const boardZoomLevels=TILE_ZOOMS;
  const $=id=>document.getElementById(id);
  const node=(tag,cls='',txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n;};
  const setStatus=(txt)=>{const n=$('mahjong-status');if(n)n.textContent=txt;};
@@ -103,7 +104,7 @@ if(board&&config?.enabled===true&&location.pathname.endsWith('community.html')){
    <div id="mahjong-nature-map-host"></div>
    <progress id="mahjong-progress" max="5000" value="0" aria-label="Mystery Road levels completed"></progress><div class="mahjong-campaign-line" id="mahjong-level-rules"></div><div class="mahjong-campaign-line" id="mahjong-level-streak"></div><p id="mahjong-campaign-goal">Twenty living gardens await, with the Evergreen Crown at level 5,000.</p><details id="mahjong-level-browser"><summary id="mahjong-browse-level">Browse campaign levels</summary><form id="mahjong-level-form"><label>Level <input name="level" type="number" required min="1" max="5000" value="1"></label><button type="submit">See level rules</button></form><p id="mahjong-lookup-result" role="status">Campaign stages unlock in order.</p></details></section>
    <div id="mahjong-stats" class="mahjong-stats" aria-live="polite"></div>
-   <div class="mahjong-game-zone"><div id="mahjong-journey-mini" class="mahjong-journey-mini" aria-label="Mystery Road progress"><span id="mahjong-journey-mini-name">Daisy Lane · Level 1 of 5,000</span><progress id="mahjong-journey-mini-progress" value="0" max="5000" aria-label="Garden journey progress"></progress><button type="button" id="mahjong-journey-mini-map" class="mahjong-map-hero-button" aria-label="Open the illustrated Mystery Road map and trail rewards"><span class="mahjong-map-hero-art" aria-hidden="true">🗺️<span>✦··✦</span></span><span class="mahjong-map-hero-copy"><strong>MYSTERY ROAD</strong><small>OPEN MAP · EARN REWARDS</small></span><span class="mahjong-map-hero-arrow" aria-hidden="true">➜</span></button></div><div class="mahjong-hud"><span id="mahjong-run-title">Ready to play?</span><span id="mahjong-pairs"></span><strong id="mahjong-remaining" class="mahjong-remaining" aria-live="polite"></strong><span id="mahjong-free-count" class="mahjong-free-count">0 free matches</span><span id="mahjong-session-time" class="mahjong-free-count" title="Time spent viewing this board in this tab; not the campaign timer">Session 00:00</span></div><p id="mahjong-no-moves" class="mahjong-no-moves" aria-live="polite" role="status" hidden></p><div class="mahjong-view-tools" role="group" aria-label="Mahjong board view controls"><button type="button" id="mahjong-fit-button" aria-label="Fit entire board on screen">Fit board</button><button type="button" id="mahjong-zoom-out" aria-label="Zoom out">−</button><strong id="mahjong-zoom-label" aria-live="polite">100%</strong><button type="button" id="mahjong-zoom-in" aria-label="Zoom in">+</button></div><p class="mahjong-pan-help" id="mahjong-view-hint">Every tile visible. Zoom in for a closer look.</p><div id="mahjong-board-wrap" class="mahjong-board-wrap"><div id="mahjong-board" class="mahjong-board" role="group" aria-label="Mahjong game board"></div><div id="mahjong-pause-screen" class="mahjong-pause-screen" hidden><div class="mahjong-pause-card"><span class="mahjong-pause-symbol" aria-hidden="true">⏸</span><strong>Game paused</strong><p>Your tiles, matches, and score are saved to your Commons account.</p><button type="button" id="mahjong-overlay-resume">▶ Resume game</button></div></div></div>
+   <div class="mahjong-game-zone"><div id="mahjong-journey-mini" class="mahjong-journey-mini" aria-label="Mystery Road progress"><span id="mahjong-journey-mini-name">Daisy Lane · Level 1 of 5,000</span><progress id="mahjong-journey-mini-progress" value="0" max="5000" aria-label="Garden journey progress"></progress><button type="button" id="mahjong-journey-mini-map" class="mahjong-map-hero-button" aria-label="Open the illustrated Mystery Road map and trail rewards"><span class="mahjong-map-hero-art" aria-hidden="true">🗺️<span>✦··✦</span></span><span class="mahjong-map-hero-copy"><strong>MYSTERY ROAD</strong><small>OPEN MAP · EARN REWARDS</small></span><span class="mahjong-map-hero-arrow" aria-hidden="true">➜</span></button></div><div class="mahjong-hud"><span id="mahjong-run-title">Ready to play?</span><span id="mahjong-pairs"></span><strong id="mahjong-remaining" class="mahjong-remaining" aria-live="polite"></strong><span id="mahjong-free-count" class="mahjong-free-count">0 free matches</span><span id="mahjong-session-time" class="mahjong-free-count" title="Time spent viewing this board in this tab; not the campaign timer">Session 00:00</span></div><p id="mahjong-no-moves" class="mahjong-no-moves" aria-live="polite" role="status" hidden></p><div class="mahjong-view-tools" role="group" aria-label="Mahjong board view controls"><button type="button" id="mahjong-fit-button" aria-label="Fit entire board on screen" aria-pressed="true">Fit all</button><button type="button" id="mahjong-large-button" aria-pressed="false" aria-label="Large tiles, swipe board to explore">🔍 Large tiles</button><button type="button" id="mahjong-zoom-out" aria-label="Zoom out">−</button><strong id="mahjong-zoom-label" aria-live="polite">FIT</strong><button type="button" id="mahjong-zoom-in" aria-label="Zoom in">+</button></div><p class="mahjong-pan-help" id="mahjong-view-hint">Every tile visible. Zoom in for a closer look.</p><div id="mahjong-board-wrap" class="mahjong-board-wrap"><div id="mahjong-board" class="mahjong-board" role="group" aria-label="Mahjong game board"></div><div id="mahjong-pause-screen" class="mahjong-pause-screen" hidden><div class="mahjong-pause-card"><span class="mahjong-pause-symbol" aria-hidden="true">⏸</span><strong>Game paused</strong><p>Your tiles, matches, and score are saved to your Commons account.</p><button type="button" id="mahjong-overlay-resume">▶ Resume game</button></div></div></div>
    <div class="mahjong-preferences" role="group" aria-label="Mahjong appearance and feedback"><button type="button" id="mahjong-tileset" aria-pressed="true" title="Switch between classic ivory and colorful family tiles">🀄 Classic tiles</button><button type="button" id="mahjong-sound" aria-pressed="false">🔇 Sound off</button><button type="button" id="mahjong-show-free" aria-pressed="false" title="Outline all currently available tiles">◯ Show free</button></div><p class="mahjong-shortcut-hint">Keyboard: arrows to move · Enter to select · H hint · U undo · S shuffle · P pause</p><div class="mahjong-actions"><button type="button" id="mahjong-new">New game</button><button type="button" id="mahjong-pause">⏸ Pause</button><button type="button" id="mahjong-hint">💡 Hint</button><button type="button" id="mahjong-shuffle">⤨ Shuffle</button><button type="button" id="mahjong-undo">↶ Undo</button></div><p class="mahjong-status" id="mahjong-status" role="status" aria-live="polite">Tap New game to begin.</p></div>
    <div class="mahjong-bottom"><section class="mahjong-leaders"><h3>Current player levels</h3><p class="mahjong-level-help">Mystery Road levels for everyone in The Commons, updated from saved games.</p><div id="mahjong-level-list" class="mahjong-level-list" aria-live="polite"></div><div class="mahjong-score-divider" aria-hidden="true"></div><h3>High scores</h3><div id="mahjong-leader-list"></div></section><section class="mahjong-badges"><div class="mahjong-badge-head"><h3>Achievements</h3><button type="button" class="mahjong-profile-link" id="mahjong-profile-open">View on my profile ↗</button></div><div id="mahjong-achievement-list"></div></section></div>
    <section class="mahjong-history" aria-label="Mahjong run history"><div class="mahjong-history-heading"><h3>My previous games</h3><p>Finished boards and retired runs, saved automatically. Your latest game appears first.</p></div><div id="mahjong-history-list" aria-live="polite"></div></section>
@@ -217,15 +218,16 @@ if(board&&config?.enabled===true&&location.pathname.endsWith('community.html')){
   const changeBoardZoom=delta=>{
     const next=Math.max(0,Math.min(boardZoomLevels.length-1,delta));
     if(next===boardZoomIndex)return;
-    boardZoomIndex=next;
+    boardZoomIndex=next;prefs.zoom=next;savePrefs();
     renderBoard();
     const wrap=$('mahjong-board-wrap');
     if(wrap){
-      if(boardZoomIndex===0)wrap.scrollLeft=0;
-      else wrap.scrollLeft=Math.max(0,Math.round((wrap.scrollWidth-wrap.clientWidth)/2));
+      if(boardZoomIndex===0){wrap.scrollLeft=0;wrap.scrollTop=0;}
+      else {wrap.scrollLeft=Math.max(0,Math.round((wrap.scrollWidth-wrap.clientWidth)/2));wrap.scrollTop=Math.max(0,Math.round((wrap.scrollHeight-wrap.clientHeight)/2));}
     }
   };
   $('mahjong-fit-button').addEventListener('click',()=>changeBoardZoom(0));
+  $('mahjong-large-button').addEventListener('click',()=>changeBoardZoom(boardZoomIndex>0?0:1));
   $('mahjong-zoom-out').addEventListener('click',()=>changeBoardZoom(boardZoomIndex-1));
   $('mahjong-zoom-in').addEventListener('click',()=>changeBoardZoom(boardZoomIndex+1));
   $('mahjong-profile-open').addEventListener('click',()=>{if(userId){const el=document.createElement('button');el.dataset.memberProfile=userId;el.hidden=true;document.body.append(el);el.click();el.remove();}});
@@ -244,7 +246,7 @@ if(board&&config?.enabled===true&&location.pathname.endsWith('community.html')){
   });
   const watcher=new MutationObserver(()=>{if($('mahjong-root'))locate();else watcher.disconnect()});watcher.observe(main,{childList:true});
  }
- function boardTile(t,w){
+ function boardTile(t,w,minX,minY){
   const [glyph,label,tone]=skin(t.s),visual=visualForTile(t.s);
   const b=node('button','mahjong-tile mahjong-kids-tile mahjong-tone-'+tone+' mahjong-variant-'+visual.variant);
   b.type='button';
@@ -258,8 +260,8 @@ if(board&&config?.enabled===true&&location.pathname.endsWith('community.html')){
   b.style.setProperty('--tile-edge',visual.edge);
   b.style.width=w+'px';
   b.style.height=Math.round(w*1.14)+'px';
-  b.style.left=Math.round(9+(t.x+.12*t.z)*w)+'px';
-  b.style.top=Math.round(20+(t.y-.12*t.z)*w*1.14)+'px';
+  b.style.left=Math.round(9+(t.x+.12*t.z-minX)*w)+'px';
+  b.style.top=Math.round(20+(t.y-.12*t.z-minY)*w*1.14)+'px';
   b.style.zIndex=String(10+t.z*100+t.y);
   if(!canPlay(t))b.classList.add('mahjong-blocked');else b.classList.add('mahjong-free');
   if(selected===t.id)b.classList.add('mahjong-selected');
@@ -284,26 +286,31 @@ if(board&&config?.enabled===true&&location.pathname.endsWith('community.html')){
   window.setTimeout(()=>badge.remove(),1000);
  }
  function renderBoard(){const el=$('mahjong-board');if(!el||!el.isConnected||!state)return;const runState=state.run;if(!runState){el.replaceChildren(node('div','mahjong-board-empty','A mystery is waiting. Tap New game to begin.'));el.style.width='100%';el.style.minWidth='0';el.style.height='260px';return;}
-  // Eight tile columns: fit the entire layout before any optional magnification.
+  // Measure the actual stacked layout, including gone tiles, to keep the
+  // table stable after a match. No arbitrary 15px floor may clip a fitted board.
   const wrap=$('mahjong-board-wrap');
   const arcade=document.body.classList.contains('arcade-on')&&document.body.dataset.arcadeGame==='mahjong';
-  const available=Math.max(160,(wrap?.clientWidth||el.clientWidth||360)-6);
-  const availableHeight=arcade?Math.max(135,(wrap?.clientHeight||window.innerHeight-160)-6):Infinity;
-  // Arcade mode is a genuine FIT view: fit all layers along both axes, not
-  // just 8 columns. Zoom/panning remain available outside full-screen mode.
-  const fitted=Math.max(15,Math.floor(Math.min((available-26)/8.55,(availableHeight-34)/(1.14*6.4))));
-  const zoom=arcade?1:boardZoomLevels[boardZoomIndex];
-  const size=Math.min(102,Math.max(15,Math.round(fitted*zoom)));
-  const naturalWidth=Math.ceil(22+8.4*size);
-  el.style.width=arcade?naturalWidth+'px':boardZoomIndex===0?'100%':Math.max(available,naturalWidth)+'px';
+  const {minX,minY,spanX,spanY}=tileFootprint(runState.tiles||[],.12,-.12);
+  const available=wrap?.clientWidth||el.clientWidth||360;
+  const availableHeight=arcade?(wrap?.clientHeight||Math.max(1,window.innerHeight-160)):Infinity;
+  const fitted=fittedTileWidth({width:available,height:availableHeight,spanX,spanY,ratio:1.14,padX:20,padY:35});
+  const size=displayedTileWidth(fitted,boardZoomIndex);
+  const enlarged=boardZoomIndex>0;
+  wrap?.classList.toggle('mahjong-large-view',enlarged);
+  wrap?.classList.toggle('mahjong-fit-view',!enlarged);
+  if(!enlarged&&wrap){wrap.scrollLeft=0;wrap.scrollTop=0;}
+  el.style.width=Math.ceil(18+spanX*size)+'px';
   el.style.minWidth='0';
   el.style.setProperty('--mahjong-size',size+'px');
-  el.style.height=Math.ceil(34+size*1.14*6.4)+'px';
-  el.style.maxHeight=arcade?availableHeight+'px':'';
-  const zLabel=$('mahjong-zoom-label');if(zLabel)zLabel.textContent=arcade?'FIT':`${Math.round(boardZoomLevels[boardZoomIndex]*100)}%`;
+  el.style.height=Math.ceil(34+spanY*1.14*size)+'px';
+  el.style.maxHeight='none';
+  const zLabel=$('mahjong-zoom-label');if(zLabel)zLabel.textContent=enlarged?size+'px':'FIT';
+  const fitButton=$('mahjong-fit-button'),largeButton=$('mahjong-large-button');
+  fitButton?.setAttribute('aria-pressed',String(!enlarged));
+  largeButton?.setAttribute('aria-pressed',String(enlarged));
   const zIn=$('mahjong-zoom-in');if(zIn)zIn.disabled=boardZoomIndex===boardZoomLevels.length-1;
   const zOut=$('mahjong-zoom-out');if(zOut)zOut.disabled=boardZoomIndex===0;
-  const hint=$('mahjong-view-hint');if(hint)hint.textContent=boardZoomIndex===0?'Entire board visible. Use + for a closer look.':'Zoomed in. Swipe the board to explore, or tap Fit board.';
+  const hint=$('mahjong-view-hint');if(hint)hint.textContent=enlarged?'Large tiles: swipe in any direction, or select Fit all.':'Entire board visible. Select Large tiles to read more easily.';
   const previous=el.contains(document.activeElement)?
     document.activeElement.closest('button[data-mahjong-id]'):null;
   const previousId=previous?.dataset.mahjongId||null;
@@ -314,7 +321,7 @@ if(board&&config?.enabled===true&&location.pathname.endsWith('community.html')){
   const frag=document.createDocumentFragment();
   for(const t of runState.tiles||[]){
     if(t.gone)continue;
-    const tile=boardTile(t,size);
+    const tile=boardTile(t,size,minX,minY);
     tile.tabIndex=canPlay(t)&&String(t.id)===activeId?0:-1;
     frag.append(tile);
   }
@@ -383,6 +390,7 @@ if(board&&config?.enabled===true&&location.pathname.endsWith('community.html')){
   if(stuck)notice.textContent='No available matching pairs. Try Shuffle to reveal a playable pair, or Undo a move. Some campaign levels may restrict assists.';
   const paused=Boolean(runState?.paused);
   $('mahjong-board-wrap').classList.toggle('is-paused',paused);
+  if(paused){$('mahjong-board-wrap').scrollLeft=0;$('mahjong-board-wrap').scrollTop=0;}
   $('mahjong-board').inert=paused;
   $('mahjong-board').setAttribute('aria-hidden',String(paused));
   $('mahjong-pause-screen').hidden=!paused;
